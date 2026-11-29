@@ -10,8 +10,6 @@ import './styles/aurora-v85-preview.css'
 import './styles/portal-ebd-inspired-v85.css'
 import './styles/ebd-portal-structure-v85.css'
 import './styles/ebd-phase3-radar-reports-v85.css'
-import './mobileUxEnhancements.ts'
-import './mobileSectionNavigator.ts'
 import PreviewDemoApp from './preview/PreviewDemoApp.tsx'
 import './styles/preview-sandbox-v85.css'
 
