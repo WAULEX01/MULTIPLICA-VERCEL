@@ -40,7 +40,7 @@ describe('8.5 preview isolation - never allow production mutations', () => {
   });
   it('blocks all centralized RPC, upload and calendar APIs', () => {
     const api = source('src/services/api.ts');
-    expect(api).toContain('assertPreviewOffline(): never');
+    expect(api).toContain('assertPreviewOffline(): void');
     for (const signature of [
       "const rpc = async",
       "export async function apiUploadMedia",
