@@ -12,7 +12,8 @@ import './styles/ebd-portal-structure-v85.css'
 import './styles/ebd-phase3-radar-reports-v85.css'
 import './mobileUxEnhancements.ts'
 import './mobileSectionNavigator.ts'
-import App from './App.tsx'
+import PreviewDemoApp from './preview/PreviewDemoApp.tsx'
+import './styles/preview-sandbox-v85.css'
 
 // Aplica o tema salvo (dia/noite) antes do React montar, evitando flash de tema errado
 (function applySavedTheme() {
@@ -30,6 +31,6 @@ import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <PreviewDemoApp />
   </StrictMode>,
 )
