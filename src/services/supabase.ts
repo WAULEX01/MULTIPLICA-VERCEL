@@ -1,4 +1,3 @@
-// @ts-nocheck
 // SECURITY: v8.5 isolated preview ONLY. No Supabase project URL, key or
 // authenticated session is allowed here. The production branch is untouched.
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js';
