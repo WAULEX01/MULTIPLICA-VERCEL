@@ -13,19 +13,8 @@ import './styles/ebd-phase3-radar-reports-v85.css'
 import PreviewDemoApp from './preview/PreviewDemoApp.tsx'
 import './styles/preview-sandbox-v85.css'
 
-// Aplica o tema salvo (dia/noite) antes do React montar, evitando flash de tema errado
-(function applySavedTheme() {
-  try {
-    const saved = localStorage.getItem('theme');
-    if (saved === 'dark') {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
-  } catch (e) {
-    // localStorage indisponível — mantém o tema claro padrão
-  }
-})();
+// Preview is stateless: never read shared app preferences or session storage.
+document.documentElement.removeAttribute('data-theme');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
