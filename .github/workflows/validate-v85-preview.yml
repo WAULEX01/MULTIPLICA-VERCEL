@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - design/v8.5-portal-ebd-experiment
+  pull_request:
+    branches:
+      - design/v8.5-preview-jovial
   workflow_dispatch:
 
 permissions:
