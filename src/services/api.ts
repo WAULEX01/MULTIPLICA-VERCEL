@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Multiplica Plus 8.1 — Supabase adapter.
 // Mantém a mesma interface usada pelas views da v7.8.6 para preservar o layout.
 import { APP_VERSION, DATA_GENERATION, SCHEMA_VERSION, getOrCreateDeviceId } from './release';
