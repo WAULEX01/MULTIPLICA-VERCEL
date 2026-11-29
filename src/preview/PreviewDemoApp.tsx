@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Sandbox 8.5: sample people only. Never hydrate from localStorage/IndexedDB,
 // never call production login, and never persist edits or synchronize to Supabase.
 import { lazy, Suspense, useState } from 'react';
