@@ -7,7 +7,7 @@ import { assertSessionToken, getMultiplicaSessionToken, isSupabaseConfigured, su
 export const API_KEY = '';
 
 // Hard fail before every Vercel/Supabase endpoint in this DEMO branch.
-function assertPreviewOffline(): never { throw new Error('PREVIEW_DEMO_API_DISABLED'); }
+function assertPreviewOffline(): void { throw new Error('PREVIEW_DEMO_API_DISABLED'); }
 
 export interface PatchPushOperation {
   id: string;
