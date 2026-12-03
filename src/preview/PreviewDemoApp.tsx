@@ -1,6 +1,7 @@
 // Sandbox 8.5: sample people only. Never hydrate from localStorage/IndexedDB,
 // never call production login, and never persist edits or synchronize to Supabase.
 import { lazy, Suspense, useState } from 'react';
+import { DemoDeviceAudit, DemoCallOverview, canReviewCalls } from './PreviewDepartmentFollowup';
 import type { AppDatabase, UserSession, Person, Department, AttendanceRecord } from '../services/db';
 import {
   LayoutDashboard, Users, ClipboardCheck, HeartHandshake, BarChart3,
@@ -72,12 +73,16 @@ export function createPreviewDemoDatabase():AppDatabase {
   const attendances:AttendanceRecord[]=[];
   for(let week=0;week<5;week++){
     for(let d=0;d<DEPARTMENTS.length;d++){
+      // Synthetic omissions demonstrate follow-up without claiming real absences.
+      if((d===1&&week<3)||(d===4&&week===0))continue;
       const group = people.filter(p=>p.department===DEPARTMENTS[d]&&p.status==='Ativo');
       attendances.push({
         id:`demo-call-${d}-${week}`,
         date:daysFromToday(sundayOffset()-week*7),
         type:'Domingo',
         department:DEPARTMENTS[d],
+        updatedBy:group[0]?.id,
+        updatedAt:daysFromToday(sundayOffset()-week*7)+'T23:'+pad(10+d*5)+':00.000Z',
         presentIds:group.filter((_,i)=>(i+week+d)%5!==0).map(p=>p.id),
       });
     }
@@ -99,6 +104,9 @@ export function createPreviewDemoDatabase():AppDatabase {
   };
 }
 const DEMO_SESSION:UserSession = {code:'DEMO',role:'Pastor Admin',name:'Usuário Demonstração'};
+const DEMO_LEADER:UserSession={code:'DEMO_LIDER',personId:'demo-leader',role:'Líder',name:'Líder de demonstração',department:DEPARTMENTS[1]};
+const DEMO_SECRETARY:UserSession={code:'DEMO_SECRETARIA',role:'Secretaria Geral',name:'Secretaria de demonstração'};
+const DEMO_PASTOR:UserSession={...DEMO_SESSION,role:'Pastor',name:'Pastor de demonstração'};
 const MENU = [
   {id:'inicio',label:'Início',icon:LayoutDashboard},
   {id:'dashboard',label:'Painel geral',icon:BarChart3},
@@ -111,12 +119,16 @@ const MENU = [
   {id:'aniversariantes',label:'Aniversariantes',icon:Cake},
   {id:'missoes-especiais',label:'Missões especiais',icon:Sparkles},
   {id:'tutorial',label:'Ajuda e tutorial',icon:BookOpen},
+  {id:'controle-chamadas',label:'Controle de chamadas',icon:ClipboardCheck},
   {id:'configuracoes',label:'Configurações',icon:Settings},
 ] as const;
 type ViewName=typeof MENU[number]['id'];
 
 export default function PreviewDemoApp() {
   const [db,setDb]=useState<AppDatabase>(createPreviewDemoDatabase);
+  const [profile,setProfile]=useState<'pastor'|'secretaria'|'lider'>('pastor');
+  const demoSession=profile==='lider'?DEMO_LEADER:profile==='secretaria'?DEMO_SECRETARY:DEMO_PASTOR;
+  const visibleMenu=MENU.filter(item=>item.id==='controle-chamadas'?canReviewCalls(demoSession):profile!=='lider'||item.id!=='departamentos');
   const [view,setView]=useState<ViewName>('inicio');
   const [targetDepartment,setTargetDepartment]=useState<string|undefined>();
   const [moreOpen,setMoreOpen]=useState(false);
@@ -127,7 +139,7 @@ export default function PreviewDemoApp() {
     setNotice(message);
   };
   const navigate = (next:string, department?:string) => {
-    if(!MENU.some(item=>item.id===next))return;
+    if(!visibleMenu.some(item=>item.id===next))return;
     setView(next as ViewName);
     setTargetDepartment(department);
     setMoreOpen(false);
@@ -139,26 +151,28 @@ export default function PreviewDemoApp() {
   const blocked = () => notify('Esta operação está bloqueada na demonstração e não será enviada ao Supabase.');
   const renderContent=() => {
     switch(view){
-      case 'inicio':return <InicioView db={db} session={DEMO_SESSION} onNavigate={navigate}/>;
-      case 'dashboard':return <DashboardView db={db} session={DEMO_SESSION} onNavigate={navigate} onOpenQuickAdd={blocked} onUpdateDatabase={updateDb}/>;
-      case 'membros':return <PeopleListView db={db} session={DEMO_SESSION}
+      case 'inicio':return <InicioView db={db} session={demoSession} onNavigate={navigate}/>;
+      case 'dashboard':return <DashboardView db={db} session={demoSession} onNavigate={navigate} onOpenQuickAdd={blocked} onUpdateDatabase={updateDb}/>;
+      case 'membros':return <PeopleListView db={db} session={demoSession}
         onUpdatePeople={people=>updateDb({...db,people})}
         onResetPassword={blocked} initialDepartmentFilter={targetDepartment}/>;
-      case 'presenca':return <AttendanceView db={db} session={DEMO_SESSION}
+      case 'presenca':return <AttendanceView db={db} session={demoSession}
         onUpdateAttendances={attendances=>updateDb({...db,attendances})}
         initialDepartmentFilter={targetDepartment}/>;
-      case 'radar':return <RadarView db={db} session={DEMO_SESSION}
+      case 'radar':return <RadarView db={db} session={demoSession}
         onUpdatePastoralLogs={pastoralLogs=>updateDb({...db,pastoralLogs})}/>;
-      case 'relatorios':return <ReportsView db={db} session={DEMO_SESSION}/>;
-      case 'departamentos':return <DepartmentsView db={db} session={DEMO_SESSION}
+      case 'relatorios':return <ReportsView db={db} session={demoSession}/>;
+      case 'departamentos':return <DepartmentsView db={db} session={demoSession}
         onUpdateDepts={departments=>updateDb({...db,departments})}
         onHardDeleteDept={id=>updateDb({...db,departments:db.departments.filter(d=>d.id!==id)})}
         onNavigate={navigate}/>;
-      case 'agenda':return <AgendaView db={db} session={DEMO_SESSION} onUpdateDatabase={updateDb}/>;
-      case 'aniversariantes':return <BirthdaysView db={db} session={DEMO_SESSION}/>;
-      case 'missoes-especiais':return <SpecialMissionsView db={db} session={DEMO_SESSION} onUpdateDatabase={updateDb}/>;
-      case 'tutorial':return <TutorialView session={DEMO_SESSION}/>;
-      case 'configuracoes':return <SettingsView db={db} session={DEMO_SESSION}
+      case 'agenda':return <AgendaView db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
+      case 'aniversariantes':return <BirthdaysView db={db} session={demoSession}/>;
+      case 'missoes-especiais':return <SpecialMissionsView db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
+      case 'tutorial':return <TutorialView session={demoSession}/>;
+      case 'controle-chamadas':return <DemoCallOverview db={db} session={demoSession}/>;
+      case 'configuracoes':if(profile==='lider')return <DemoDeviceAudit db={db} session={demoSession}/>;
+        return <SettingsView db={db} session={demoSession}
         onResetData={()=>{setDb(createPreviewDemoDatabase());notify('Apenas os dados fictícios foram restaurados.');}}
         onUpdateGoals={goals=>updateDb({...db,goals})}
         onUpdateDatabase={updateDb}
@@ -191,7 +205,7 @@ export default function PreviewDemoApp() {
           {!collapsed&&<div><strong>Multiplica Plus</strong><small>Portal 8.5 • Teste seguro</small></div>}
         </div>
         <nav className="preview-demo-sidebar-list">
-          {MENU.map(item=>navItem(item.id,item.label,item.icon))}
+          {visibleMenu.map(item=>navItem(item.id,item.label,item.icon))}
         </nav>
         <button type="button" className="preview-demo-collapse" onClick={()=>setCollapsed(!collapsed)}>
           {collapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}
@@ -204,19 +218,20 @@ export default function PreviewDemoApp() {
             <img src="/logo.png" alt=""/>
             <div><strong>Multiplica Plus</strong><small>IEAD-JOTA · Protótipo seguro</small></div>
           </div>
-          <div className="preview-demo-topbar-right"><span><LockKeyhole size={15}/> Modo demonstração</span></div>
+          <div className="preview-demo-topbar-right"><label>Perfil de teste <select aria-label="Perfil de teste" value={profile} onChange={e=>{setProfile(e.target.value as typeof profile);setView('inicio');setTargetDepartment(undefined);setMoreOpen(false);}}><option value="pastor">Pastor</option><option value="secretaria">Secretaria Geral</option><option value="lider">Líder</option></select></label></div>
         </div>
         {notice && <div className="preview-demo-toast" role="status">
           <span>{notice}</span><button onClick={()=>setNotice('')} aria-label="Fechar aviso"><X size={16}/></button>
         </div>}
         <main className="preview-demo-main" id="main-content">
           <Suspense fallback={<div className="preview-demo-loading" role="status">Carregando tela de demonstração…</div>}>
+            {view==='inicio'&&canReviewCalls(demoSession)&&<section className="glass-card" style={{padding:'1rem',marginBottom:'1rem'}}><strong>Acompanhamento das chamadas</strong><p>Confira registros e pendências por culto e prepare orientações para os departamentos.</p><button type="button" className="btn btn-primary btn-small" onClick={()=>navigate('controle-chamadas')}>Abrir controle de chamadas</button></section>}
             {renderContent()}
           </Suspense>
         </main>
       </div>
       <nav className="preview-demo-mobile-nav" aria-label="Navegação no celular">
-        {MENU.filter(item=>['inicio','membros','presenca','radar'].includes(item.id)).map(item=>navItem(item.id,item.label,item.icon))}
+        {visibleMenu.filter(item=>['inicio','membros','presenca','radar'].includes(item.id)).map(item=>navItem(item.id,item.label,item.icon))}
         <button type="button" className={`preview-nav-item ${moreOpen?'active':''}`} aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}>
           <Menu size={19}/><span>Mais</span>
         </button>
@@ -225,7 +240,7 @@ export default function PreviewDemoApp() {
         <button type="button" className="preview-demo-more-backdrop" aria-label="Fechar menu" onClick={()=>setMoreOpen(false)}/>
         <section className="preview-demo-more-panel" role="dialog" aria-modal="true" aria-label="Outras telas">
           <div className="preview-demo-more-header"><strong>Outras telas</strong><button type="button" onClick={()=>setMoreOpen(false)} aria-label="Fechar"><X size={19}/></button></div>
-          <div className="preview-demo-more-grid">{MENU.filter(item=>!['inicio','membros','presenca','radar'].includes(item.id)).map(item=>navItem(item.id,item.label,item.icon))}</div>
+          <div className="preview-demo-more-grid">{visibleMenu.filter(item=>!['inicio','membros','presenca','radar'].includes(item.id)).map(item=>navItem(item.id,item.label,item.icon))}</div>
         </section>
       </div>}
     </div>
