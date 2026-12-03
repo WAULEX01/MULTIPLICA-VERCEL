@@ -70,18 +70,42 @@ describe('8.5 departmental call coverage', () => {
         {id:'5',date:'2026-11-22',type:'Domingo',department:'B',presentIds:[]},
       ],
     };
-    const report=departmentCallSummary(db,'2026-11-29','Domingo');
+    const report=departmentCallSummary(db,'2026-11-29','Domingo','2026-12-01');
     expect(report.done).toBe(1);
     expect(report.pending).toBe(1);
     expect(report.pct).toBe(50);
     expect(report.rows.filter(r=>!r.done).map(r=>r.name)).toEqual(['B']);
     expect(report.rows[0]).not.toHaveProperty('present');
-    expect(departmentCallSummary(db,'2026-11-29','EBD').rows.filter(r=>r.done).map(r=>r.name)).toEqual(['B']);
-    expect(departmentCallSummary(db,'2026-11-30','Domingo').done).toBe(0);
+    expect(departmentCallSummary(db,'2026-11-29','EBD','2026-12-01').rows.filter(r=>r.done).map(r=>r.name)).toEqual(['B']);
+    expect(departmentCallSummary(db,'2026-11-30','Domingo','2026-12-01').done).toBe(0);
     const base={code:'DEMO',name:'Demo'};
     expect(canReviewCalls({...base,role:'Pastor'})).toBe(true);
     expect(canReviewCalls({...base,role:'Secretaria Geral'})).toBe(true);
     expect(canReviewCalls({...base,role:'Líder'})).toBe(false);
     expect(canReviewCalls({...base,role:'Multiplicador'})).toBe(false);
   });
+});
+
+describe('8.5 official dates, voluntary care and WhatsApp report',()=>{
+ it('recognizes only Thursday and Sunday, including dates with no recorded calls; no premature charge',async()=>{
+  const {officialDates,departmentCallSummary,latestDemoService,monthlyDepartmentRanking}=await import('../src/preview/PreviewDepartmentFollowup');
+  const db:import('../src/services/db').AppDatabase={people:[],goals:[],pastoralLogs:[],departments:[{id:'a',name:'A',description:''}],attendances:[{id:'1',date:'2026-11-24',type:'Terça',department:'A',presentIds:[]},{id:'2',date:'2026-11-24',type:'Terça',department:'A',presentIds:[]},{id:'3',date:'2026-11-29',type:'Domingo',department:'A',presentIds:[]}]};
+  expect(officialDates('2026-11-23','2026-11-29')).toEqual(['2026-11-26','2026-11-29']);
+  expect(departmentCallSummary(db,'2026-11-26','Quinta','2026-11-30').pending).toBe(1);
+  expect(departmentCallSummary(db,'2026-11-26','Quinta','2026-11-26').pending).toBe(0);
+  expect(departmentCallSummary(db,'2026-11-25','Quarta','2026-11-30').pending).toBe(0);
+  expect(latestDemoService(db,'2026-12-04')).toEqual({date:'2026-12-03',type:'Quinta'});
+  const rank=monthlyDepartmentRanking(db,'2026-11','2026-12-01')[0];
+  expect(rank.extras).toBe(1);expect(rank.completed).toBe(1);expect(rank.expected).toBe(9);
+ });
+ it('does not infer absent people from missing or conflicting calls',async()=>{
+  const {buildCareReport}=await import('../src/preview/PreviewCareReport');
+  const db:import('../src/services/db').AppDatabase={people:[{id:'p',name:'Exemplo',phone:'',department:'A',role:'Membro',status:'Ativo',startDate:'2026-01-01',createdAt:'2026-01-01'}],goals:[],pastoralLogs:[],departments:[{id:'a',name:'A',description:''}],attendances:[]};
+  expect(buildCareReport(db,'A','2026-11-29','Domingo').ready).toBe(false);
+  expect(buildCareReport(db,'A','2026-11-29','Domingo').absent).toEqual([]);
+  db.attendances.push({id:'a',date:'2026-11-29',department:'A',type:'Domingo',presentIds:[]});
+  expect(buildCareReport(db,'A','2026-11-29','Domingo').absent.map(p=>p.id)).toEqual(['p']);
+  db.attendances.push({id:'b',date:'2026-11-29',department:'A',type:'Domingo',presentIds:['p']});
+  expect(buildCareReport(db,'A','2026-11-29','Domingo').ready).toBe(false);
+ });
 });
