@@ -132,3 +132,48 @@
 @media(max-width:760px){.mp85-home{gap:13px}.mp85-hero{grid-template-columns:1fr;padding:22px 18px;border-radius:21px}.mp85-hero-mark{display:none}.mp85-home-layout{grid-template-columns:minmax(0,1fr);gap:12px}.mp85-home-main,.mp85-home-side{gap:12px}.mp85-surface{padding:16px;border-radius:17px}.mp85-action{min-height:121px;padding:12px}.mp85-action-icon{width:36px;height:36px}.mp85-action-icon svg{width:20px;height:20px}.mp85-action strong{font-size:.83rem}.mp85-action small{font-size:.7rem}.mp85-metric{padding:9px}.mp85-metric span,.mp85-metric small{font-size:.64rem}.preview-demo-main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}.preview-demo-topbar-brand{min-width:0}.preview-demo-topbar-brand strong{overflow-wrap:anywhere;line-height:1.15}.preview-demo-topbar-brand small{font-size:.62rem}.mp85-profile{max-width:49%}.mp85-profile select{font-size:.7rem}.preview-demo-topbar{height:auto;min-height:66px;padding:10px 12px}.preview-demo-shell.is-collapsed .preview-demo-workspace{margin-left:0;width:100%}}
 @media(max-width:350px){.mp85-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.mp85-action{padding:9px}.mp85-action-icon{width:32px;height:32px}.mp85-arrow{right:8px;top:12px}.mp85-section-title{margin-bottom:10px}}
 @media(prefers-reduced-motion:reduce){.mp85-home *,.mp85-module *{scroll-behavior:auto!important}}
+
+
+/* Mobile correction: the members search is a vertical workspace, not a header toolbar. */
+.preview-demo-shell .ebd-people-page .ebd-people-heading{display:flex!important;flex-wrap:wrap!important;align-items:flex-start!important;justify-content:space-between!important;gap:14px!important;min-width:0}
+.preview-demo-shell .ebd-people-page .ebd-people-workspace{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;min-width:0!important;width:100%;box-sizing:border-box}
+.preview-demo-shell .ebd-people-workspace-title{margin:0!important}
+.preview-demo-shell .ebd-people-workspace .people-category-tabs{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:7px!important;overflow:visible!important;min-width:0!important;width:100%!important;margin:0!important;padding:5px 0 10px!important}
+.preview-demo-shell .ebd-people-workspace .people-category-tabs>.flex{display:flex!important;flex:1 1 100%!important;flex-wrap:wrap!important;align-items:center!important;gap:7px!important;min-width:0!important;margin:0!important}
+.preview-demo-shell .ebd-people-workspace .people-category-tabs button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 1 auto!important;min-width:0!important;max-width:100%;white-space:normal!important;line-height:1.2!important;padding:9px 12px!important;gap:5px!important;min-height:40px}
+.preview-demo-shell .ebd-people-workspace .people-filter-panel{display:flex!important;flex-direction:column!important;min-width:0!important;width:100%!important;box-sizing:border-box!important;overflow:visible!important;margin:0!important}
+.preview-demo-shell .ebd-people-workspace .people-filter-panel>.relative,.preview-demo-shell .ebd-people-advanced-filters{min-width:0!important;width:100%!important;box-sizing:border-box!important}
+.preview-demo-shell .ebd-people-workspace .people-filter-panel input{width:100%!important;box-sizing:border-box!important;text-overflow:ellipsis}
+.preview-demo-shell .ebd-people-advanced-filters>summary{display:grid!important;grid-template-columns:23px minmax(0,1fr);gap:5px 10px;align-items:center!important}
+.preview-demo-shell .ebd-people-advanced-filters>summary::before{grid-column:1;grid-row:1}
+.preview-demo-shell .ebd-people-advanced-filters>summary>span{grid-column:2;line-height:1.3;overflow-wrap:anywhere}
+.preview-demo-shell .ebd-people-advanced-filters>summary>small,.preview-demo-shell .ebd-people-advanced-filters>summary>strong{grid-column:2;margin:0!important;justify-self:start;line-height:1.3;max-width:100%}
+.preview-demo-shell .ebd-people-workspace .people-filter-toolbar{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.preview-demo-shell .ebd-people-workspace .people-filter-toolbar>*{min-width:0!important;max-width:100%}
+.preview-demo-shell .ebd-people-workspace .people-filter-toolbar select{max-width:100%!important}
+.preview-demo-shell .preview-demo-security-text{min-width:0;flex:1 1 auto}
+.preview-demo-shell .preview-demo-security button{flex:0 0 auto;width:auto;min-width:0;max-width:100%;white-space:nowrap;justify-content:center}
+@media(max-width:960px){
+ .preview-demo-shell{display:block!important}
+ .preview-demo-shell .preview-demo-security{position:sticky!important;top:0;min-height:0!important;align-items:center;padding:7px 12px;gap:8px;box-sizing:border-box}
+ .preview-demo-shell .preview-demo-security-text{display:flex;align-items:center;gap:3px 7px}
+ .preview-demo-shell .preview-demo-security-text strong{font-size:.68rem;line-height:1.3;min-width:0;overflow-wrap:anywhere}
+ .preview-demo-shell .preview-demo-security-text span{flex:1 1 100%;margin-left:23px;font-size:.64rem;line-height:1.3}
+ .preview-demo-shell .preview-demo-security button{padding:8px 10px;font-size:.7rem;border-radius:9px!important}
+ .preview-demo-shell .preview-demo-workspace{padding-top:0!important;width:100%!important;margin-left:0!important}
+ .preview-demo-shell .preview-demo-main{padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
+ .preview-demo-shell .ebd-people-page .ebd-people-heading{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+ .preview-demo-shell .ebd-people-page .people-page-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%;gap:7px!important}
+ .preview-demo-shell .ebd-people-page .people-page-actions .btn{min-width:0;white-space:normal!important;line-height:1.2!important;justify-content:center;font-size:.73rem}
+ .preview-demo-shell .ebd-people-overview-card{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:520px){
+ .preview-demo-shell .preview-demo-security button .mp85-reset-label{display:none}
+ .preview-demo-shell .preview-demo-security button{min-height:40px;min-width:40px;padding:9px}
+ .preview-demo-shell .ebd-people-workspace .people-category-tabs>.flex{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .preview-demo-shell .ebd-people-workspace .people-category-tabs>.flex button{width:100%;font-size:.75rem;padding:8px 6px!important}
+ .preview-demo-shell .ebd-people-workspace .people-filter-toolbar{grid-template-columns:minmax(0,1fr)!important}
+ .preview-demo-shell .ebd-people-overview-card{padding:10px 7px;gap:3px}
+ .preview-demo-shell .ebd-people-overview-card>small{display:none}
+ .preview-demo-shell .ebd-people-overview-card>strong{font-size:1.55rem}
+}
