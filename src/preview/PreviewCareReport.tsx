@@ -29,9 +29,10 @@ export function DemoCareReport({db,session,departmentSecretary=false}:{db:AppDat
  const reset=()=>{setConsent(false);setEdited(null);setFeedback('');};
  const header='*IEAD-JOTA | CONGREGAÇÃO JK*\n*MULTIPLICA PLUS — RELATÓRIO DE ACOMPANHAMENTO*\n\nA paz do Senhor, equipe!\n\nDepartamento: *'+dept+'*\nCulto: '+type+' — '+br(date)+'\n\nConforme nossa rotina de cuidado, solicitamos o apoio da equipe para entrar em contato, com carinho e respeito, com os irmãos abaixo que não constam como presentes na chamada. Confirmem a situação antes de iniciar o acompanhamento.\n\n';
  const rows=report.absent.map((p,i)=>(i+1)+'. *'+p.name+'*\n   Telefone: '+(p.phone||'Não cadastrado (demonstração)')).join('\n\n');
+ const signature='\n\nDeus abençoe a todos!\n*'+session.name+'*\n'+role+'\nMultiplica Plus | IEAD-JOTA\n[DEMONSTRAÇÃO — DADOS FICTÍCIOS]';
  const message=header+(rows||'Nenhum faltoso identificado na chamada selecionada.')+'\n\nPedimos que cada responsável informe o retorno do contato à liderança, evitando mensagens duplicadas. Compartilhem este relatório somente com a equipe autorizada de cuidado.\n\nDeus abençoe a todos!\n*'+session.name+'*\n'+role+'\nMultiplica Plus | IEAD-JOTA\n[DEMONSTRAÇÃO — DADOS FICTÍCIOS]';
  const text=edited??message;
- const copy=async()=>{if(!consent||!report.ready||!dept)return;try{await navigator.clipboard.writeText(text);setFeedback('Relatório copiado. Abra o grupo autorizado e cole manualmente.');}catch{setFeedback('Copie o texto manualmente.');}};
+ const copy=async()=>{if(!consent||!report.ready||!dept)return;try{await navigator.clipboard.writeText(text+signature);setFeedback('Relatório copiado. Abra o grupo autorizado e cole manualmente.');}catch{setFeedback('Copie o texto manualmente.');}};
  return <section className="glass-card" style={{padding:20,maxWidth:780}}><h1>Relatório para equipe de cuidado</h1><p>Mensagem oficial de acompanhamento dos faltosos · demonstração</p>
  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))',gap:12}}>
  {global?<label>Departamento <select value={dept} onChange={e=>{setDepartment(e.target.value);reset();}}>{db.departments.filter(d=>!d.deleted).map(d=><option key={d.id}>{d.name}</option>)}</select></label>:<p><strong>{dept}</strong></p>}
@@ -41,7 +42,7 @@ export function DemoCareReport({db,session,departmentSecretary=false}:{db:AppDat
  <p>Responsável pelo relatório: <strong>{session.name}</strong> · {role}</p>
  {!report.ready?<p role="status"><strong>{report.conflicting?'Chamadas divergentes. Confira antes de emitir.':'Sem chamada registrada. Não é possível identificar faltosos.'}</strong></p>:<>
  <p><strong>{report.absent.length} irmãos a conferir</strong> · Lista de membros ativos cadastrados até a data do culto, sujeita à revisão.</p>
- <div style={{border:'1px solid #94a3b8',borderRadius:12,padding:14,margin:'12px 0'}}><label>Mensagem editável para WhatsApp<textarea aria-label="Relatório de faltosos" rows={16} style={{width:'100%',boxSizing:'border-box',marginTop:10}} value={text} onChange={e=>{setEdited(e.target.value);setConsent(false);setFeedback('');}}/></label></div>
+ <div style={{border:'1px solid #94a3b8',borderRadius:12,padding:14,margin:'12px 0'}}><label>Mensagem editável para WhatsApp<textarea aria-label="Relatório de faltosos" rows={16} style={{width:'100%',boxSizing:'border-box',marginTop:10}} value={text} onChange={e=>{setEdited(e.target.value);setConsent(false);setFeedback('');}}/></label><div style={{whiteSpace:'pre-line',borderTop:'1px solid #94a3b8',paddingTop:10}}><small>Assinatura automática do perfil:</small>{signature.replaceAll('*','')}</div></div>
  <p><label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> Conferi os dados e vou compartilhar apenas com o grupo autorizado.</label></p>
  <button type="button" className="btn btn-primary" disabled={!consent||!text.trim()} onClick={copy}>Copiar relatório para WhatsApp</button>
  {feedback&&<p role="status">{feedback}</p>}</>}
