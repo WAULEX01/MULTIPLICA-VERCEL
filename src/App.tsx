@@ -2516,6 +2516,14 @@ export default function App() {
 
       {/* 3. Main View Area */}
       <main id="main-content" className="main-content" tabIndex={-1}>
+        {/* Recuperação individual: somente a sessão real do Jhonatan. Não altera a sincronização. */}
+        {session && (session.personId === 'p_jhonatan' || (!session.personId && session.code.toUpperCase() === 'MULT_JHONATAN')) && session.department === 'Novo Alvorecer (Jovens)' && session.role === 'Líder' && (
+          <div className="glass-card" style={{ marginBottom: '1rem', borderLeft: '4px solid #176448' }}>
+            <strong>Recuperação dos dados deste aparelho</strong>
+            <p style={{ margin: '0.5rem 0' }}>Exporte os registros locais para conferência. Não força sincronização nem altera os dados.</p>
+            <a className="btn btn-secondary btn-small" href="/recuperacao-de-dados/jhonatan">Recuperar meus dados</a>
+          </div>
+        )}
         {/* Test Simulation Bar for Pastor Wagner */}
         {session?.code === 'PASTOR_WAGNER' && (
           <div className="test-mode-bar">
