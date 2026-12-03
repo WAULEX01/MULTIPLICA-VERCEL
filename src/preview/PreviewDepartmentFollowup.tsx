@@ -79,11 +79,7 @@ export function monthlyDepartmentRanking(db:AppDatabase,month:string,asOf=today(
   const calls=db.attendances.filter(a=>!a.deleted&&a.department===d.name&&inPeriod(a.date));
   const completed=official.filter(day=>calls.some(a=>a.date===day&&a.type===officialType(day))).length;
   const extras=new Set(calls.filter(a=>a.type!==officialType(a.date)).map(a=>a.date+'|'+a.type)).size;
-  const ids=new Set(db.people.filter(p=>!p.deleted&&p.department===d.name).map(p=>p.id));
-  const care=db.pastoralLogs.filter(p=>!p.deleted&&ids.has(p.personId)&&inPeriod(p.date));
-  const interactions=new Set(care.map(p=>p.personId+'|'+p.date+'|'+p.type)).size;
-  const cared=new Set(care.map(p=>p.personId)).size;
-  return {id:d.id,name:d.name,completed,expected:official.length,missing:official.length-completed,rate:official.length?Math.round(completed*100/official.length):null,extras,interactions,cared,score:extras+interactions};
+  return {id:d.id,name:d.name,completed,expected:official.length,missing:official.length-completed,rate:official.length?Math.round(completed*100/official.length):null,extras,score:completed+extras};
  }).sort((a,b)=>b.score-a.score||b.completed-a.completed||a.name.localeCompare(b.name,'pt-BR'));
 }
 export type DemoFollowup={id:string;departmentId:string;date:string;type:AttendanceRecord['type'];status:'Em acompanhamento'|'Aguardando retorno'|'Resolvido';reason:string;note:string;recipient:string;author:string;at:string};
@@ -91,9 +87,9 @@ export function DemoDepartmentRanking({db,session}:{db:AppDatabase;session:UserS
  const [month,setMonth]=useState(today().slice(0,7));
  if(!canReviewCalls(session))return null;
  const rows=monthlyDepartmentRanking(db,month);
- return <section className="glass-card" style={{padding:20}}><h1>Ranking de cuidado departamental</h1><p>Reconheça iniciativas extras e acompanhamento dos fiéis, sem confundir com a regularidade obrigatória.</p><label>Mês <input type="month" value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label>
- <p><small>Critério experimental: 1 ponto por chamada extra distinta (dia/tipo) e 1 por acompanhamento pastoral distinto (pessoa/dia/tipo). Desempate por cultos oficiais registrados e nome. Sem pontuar duplicatas ou simples cliques.</small></p>
- <div style={{display:'grid',gap:10}}>{rows.map((r,i)=><article className="glass-card" key={r.id} style={{...card,borderLeft:'4px solid #2563eb'}}><strong>{i+1}º · {r.name}</strong><h2>{r.score} pontos</h2><p>{r.extras} chamadas extras · {r.interactions} acompanhamentos · {r.cared} pessoas distintas acompanhadas</p><p>Regularidade oficial: {r.completed}/{r.expected} · {r.rate===null?'Sem cultos encerrados':r.rate+'%'} · {r.missing} pendências</p></article>)}</div><small>Dados fictícios; o ranking não mede espiritualidade nem substitui o cuidado pastoral. Atribuição pelo departamento principal da pessoa.</small></section>;
+ return <section className="glass-card" style={{padding:20}}><h1>Ranking de atividades departamentais</h1><p>Reconheça a atuação registrada, sem penalizar o acompanhamento realizado fora do aplicativo.</p><label>Mês <input type="month" value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value);}}/></label>
+ <p><small>Critério experimental: 1 ponto por culto oficial encerrado com chamada e 1 por chamada extra distinta (dia/tipo). Desempate por cultos oficiais registrados e nome. Contatos por WhatsApp não são contabilizados.</small></p>
+ <div style={{display:'grid',gap:10}}>{rows.map((r,i)=><article className="glass-card" key={r.id} style={{...card,borderLeft:'4px solid #2563eb'}}><strong>{i+1}º · {r.name}</strong><h2>{r.score} pontos</h2><p>{r.completed} chamadas oficiais · {r.extras} chamadas extras</p><p>Regularidade oficial: {r.completed}/{r.expected} · {r.rate===null?'Sem cultos encerrados':r.rate+'%'} · {r.missing} pendências</p></article>)}</div><small>Dados fictícios; o ranking mede registros de atividades, não a totalidade do cuidado pastoral.</small></section>;
 }
 export function DemoCallShortcut({db,session,onOpen}:{db:AppDatabase;session:UserSession;onOpen:()=>void}){
  if(!canReviewCalls(session))return null;
