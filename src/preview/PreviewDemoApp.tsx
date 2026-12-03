@@ -3,6 +3,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { DemoDeviceAudit, DemoCallOverview, DemoCallShortcut, DemoDepartmentRanking, canReviewCalls, type DemoFollowup } from './PreviewDepartmentFollowup';
 import { DemoCareReport } from './PreviewCareReport';
+import { DemoAdminCenter, DemoCareCenter, DemoSimpleRadar } from './PreviewAdminCare';
 import type { AppDatabase, UserSession, Person, Department, AttendanceRecord } from '../services/db';
 import {
   LayoutDashboard, Users, ClipboardCheck, HeartHandshake, BarChart3,
@@ -131,6 +132,8 @@ const MENU = [
   {id:'aniversariantes',label:'Aniversariantes',icon:Cake},
   {id:'missoes-especiais',label:'Missões especiais',icon:Sparkles},
   {id:'tutorial',label:'Ajuda e tutorial',icon:BookOpen},
+  {id:'administracao',label:'Administração',icon:Settings},
+  {id:'central-cuidados',label:'Central de cuidados',icon:HeartHandshake},
   {id:'controle-chamadas',label:'Central de pendências',icon:ClipboardCheck},
   {id:'ranking-departamentos',label:'Ranking departamental',icon:BarChart3},
   {id:'relatorio-cuidado',label:'Relatório para equipe',icon:HeartHandshake},
@@ -142,11 +145,12 @@ export default function PreviewDemoApp() {
   const [db,setDb]=useState<AppDatabase>(createPreviewDemoDatabase);
   const [profile,setProfile]=useState<'pastor'|'secretaria'|'lider'|'secretario-dep'>('pastor');
   const [followups,setFollowups]=useState<DemoFollowup[]>([]);
+  const [advancedRadar,setAdvancedRadar]=useState(false);
   const demoSession=profile==='lider'?DEMO_LEADER:profile==='secretaria'?DEMO_SECRETARY:profile==='secretario-dep'?DEMO_DEPT_SECRETARY:DEMO_PASTOR;
   const visibleMenu=MENU.filter(item=>{
-    if(item.id==='controle-chamadas'||item.id==='ranking-departamentos')return canReviewCalls(demoSession);
-    if(item.id==='relatorio-cuidado')return canReviewCalls(demoSession)||profile==='lider'||profile==='secretario-dep';
-    if(profile==='secretario-dep')return ['inicio','tutorial','relatorio-cuidado'].includes(item.id);
+    if(item.id==='administracao'||item.id==='controle-chamadas'||item.id==='ranking-departamentos')return canReviewCalls(demoSession);
+    if(item.id==='central-cuidados'||item.id==='relatorio-cuidado')return canReviewCalls(demoSession)||profile==='lider'||profile==='secretario-dep';
+    if(profile==='secretario-dep')return ['inicio','tutorial','relatorio-cuidado','central-cuidados','radar'].includes(item.id);
     return profile!=='lider'||item.id!=='departamentos';
   });
   const [view,setView]=useState<ViewName>('inicio');
@@ -160,6 +164,7 @@ export default function PreviewDemoApp() {
   };
   const navigate = (next:string, department?:string) => {
     if(!visibleMenu.some(item=>item.id===next))return;
+    setAdvancedRadar(false);
     setView(next as ViewName);
     setTargetDepartment(department);
     setMoreOpen(false);
@@ -181,8 +186,7 @@ export default function PreviewDemoApp() {
       case 'presenca':return <AttendanceView db={db} session={demoSession}
         onUpdateAttendances={attendances=>updateDb({...db,attendances})}
         initialDepartmentFilter={targetDepartment}/>;
-      case 'radar':return <RadarView db={db} session={demoSession}
-        onUpdatePastoralLogs={pastoralLogs=>updateDb({...db,pastoralLogs})}/>;
+      case 'radar':return advancedRadar&&profile!=='secretario-dep'?<><button type="button" className="btn btn-secondary" onClick={()=>setAdvancedRadar(false)}>Voltar ao radar simples</button><RadarView db={db} session={demoSession} onUpdatePastoralLogs={pastoralLogs=>updateDb({...db,pastoralLogs})}/></>:<DemoSimpleRadar db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'} onReport={()=>navigate('relatorio-cuidado')} onAdvanced={()=>setAdvancedRadar(true)}/>;
       case 'relatorios':return <ReportsView db={db} session={demoSession}/>;
       case 'departamentos':return <DepartmentsView db={db} session={demoSession}
         onUpdateDepts={departments=>updateDb({...db,departments})}
@@ -192,6 +196,8 @@ export default function PreviewDemoApp() {
       case 'aniversariantes':return <BirthdaysView db={db} session={demoSession}/>;
       case 'missoes-especiais':return <SpecialMissionsView db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
       case 'tutorial':return <TutorialView session={demoSession}/>;
+      case 'administracao':return <DemoAdminCenter key={profile} db={db} session={demoSession} onNavigate={navigate}/>;
+      case 'central-cuidados':return <DemoCareCenter db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'} onReport={()=>navigate('relatorio-cuidado')} onRadar={()=>navigate('radar')}/>;
       case 'controle-chamadas':return <DemoCallOverview db={db} session={demoSession} followups={followups} onFollowup={entry=>setFollowups(previous=>[entry,...previous])}/>;
       case 'ranking-departamentos':return <DemoDepartmentRanking db={db} session={demoSession}/>;
       case 'relatorio-cuidado':return <DemoCareReport db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'}/>;
@@ -242,7 +248,7 @@ export default function PreviewDemoApp() {
             <img src="/logo.png" alt=""/>
             <div><strong>Multiplica Plus</strong><small>IEAD-JOTA · Protótipo seguro</small></div>
           </div>
-          <div className="preview-demo-topbar-right"><label>Perfil de teste <select aria-label="Perfil de teste" value={profile} onChange={e=>{setProfile(e.target.value as typeof profile);setView('inicio');setTargetDepartment(undefined);setMoreOpen(false);}}><option value="pastor">Pastor</option><option value="secretaria">Secretaria Geral</option><option value="lider">Líder</option><option value="secretario-dep">Secretário departamental (teste)</option></select></label></div>
+          <div className="preview-demo-topbar-right"><label>Perfil de teste <select aria-label="Perfil de teste" value={profile} onChange={e=>{setProfile(e.target.value as typeof profile);setAdvancedRadar(false);setView('inicio');setTargetDepartment(undefined);setMoreOpen(false);}}><option value="pastor">Pastor</option><option value="secretaria">Secretaria Geral</option><option value="lider">Líder</option><option value="secretario-dep">Secretário departamental (teste)</option></select></label></div>
         </div>
         {notice && <div className="preview-demo-toast" role="status">
           <span>{notice}</span><button onClick={()=>setNotice('')} aria-label="Fechar aviso"><X size={16}/></button>
@@ -250,7 +256,8 @@ export default function PreviewDemoApp() {
         <main className="preview-demo-main" id="main-content">
           <Suspense fallback={<div className="preview-demo-loading" role="status">Carregando tela de demonstração…</div>}>
             {view==='inicio'&&<DemoCallShortcut db={db} session={demoSession} onOpen={()=>navigate('controle-chamadas')}/>}
-            {view==='inicio'&&<section className="glass-card" style={{padding:16,marginBottom:16}}><strong>Relatório para a equipe de cuidado</strong><p>Prepare a mensagem oficial do culto para o grupo autorizado do departamento.</p><button type="button" className="btn btn-primary btn-small" onClick={()=>navigate('relatorio-cuidado')}>Preparar relatório de acompanhamento</button>{canReviewCalls(demoSession)&&<button type="button" className="btn btn-secondary btn-small" style={{marginLeft:8}} onClick={()=>navigate('ranking-departamentos')}>Ver ranking departamental</button>}</section>}
+            {view==='inicio'&&canReviewCalls(demoSession)&&<section className="glass-card" style={{padding:16,marginBottom:16}}><h2>Administração pastoral</h2><p>Veja a evolução dos departamentos e o relatório executivo.</p><button type="button" className="btn btn-primary" onClick={()=>navigate('administracao')}>Abrir administração</button></section>}
+            {view==='inicio'&&<section className="glass-card" style={{padding:16,marginBottom:16}}><strong>Central de cuidados</strong><p>Prepare a mensagem oficial do culto para o grupo autorizado do departamento.</p><button type="button" className="btn btn-primary btn-small" onClick={()=>navigate('central-cuidados')}>Abrir central de cuidados</button>{canReviewCalls(demoSession)&&<button type="button" className="btn btn-secondary btn-small" style={{marginLeft:8}} onClick={()=>navigate('ranking-departamentos')}>Ver ranking departamental</button>}</section>}
             {renderContent()}
           </Suspense>
         </main>
