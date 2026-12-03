@@ -110,6 +110,7 @@ export function DemoCallOverview({db,session,followups,onFollowup}:{db:AppDataba
  const [date,setDate]=useState(()=>latestDemoService(db).date);
  const [type,setType]=useState<AttendanceRecord['type']>(()=>latestDemoService(db).type);
  const [filter,setFilter]=useState('all');
+ const [pendingMonth,setPendingMonth]=useState(()=>latestDemoService(db).date.slice(0,7));
  const [selectedId,setSelectedId]=useState('');
  const [recipient,setRecipient]=useState('Líder principal');
  const [edited,setEdited]=useState<string|null>(null);
@@ -120,15 +121,29 @@ export function DemoCallOverview({db,session,followups,onFollowup}:{db:AppDataba
  if(!canReviewCalls(session))return null;
  const {rows,done,pending,unregistered,pct,history,official,overdue}=departmentCallSummary(db,date,type);
  const visible=rows.filter(r=>filter==='all'||(filter==='done'?r.done:!r.done)).sort((a,b)=>Number(a.done)-Number(b.done)||b.missing.length-a.missing.length||a.name.localeCompare(b.name,'pt-BR'));
+ const monthStart=pendingMonth+'-01';
+ const nextMonth=new Date(monthStart+'T12:00:00Z');nextMonth.setUTCMonth(nextMonth.getUTCMonth()+1);
+ const lastMonthDay=shiftDate(nextMonth.toISOString().slice(0,10),-1);
+ const yesterday=shiftDate(today(),-1);
+ const monthDays=officialDates(monthStart,lastMonthDay<yesterday?lastMonthDay:yesterday).reverse();
+ const pendingServices=monthDays.map(day=>({day,type:officialType(day)!,report:departmentCallSummary(db,day,officialType(day)!)})).filter(item=>item.report.pending>0);
  const selected=rows.find(r=>r.id===selectedId);
  const currentFollowups=followups.filter(f=>f.departmentId===selectedId&&f.date===date&&f.type===type);
  const saveFollowup=()=>{if(!selected||!note.trim()||!overdue||selected.done)return;onFollowup({id:crypto.randomUUID(),departmentId:selected.id,date,type,status:followStatus,reason,note:note.trim(),recipient,author:session.name,at:new Date().toISOString()});setNote('');setFeedback('Acompanhamento registrado nesta sessão de teste.');};
  const select=(id:string)=>{setSelectedId(id);setRecipient('Líder principal');setEdited(null);setFeedback('');setReason('A verificar');setNote('');setFollowStatus('Em acompanhamento');};
- const message=selected?'A paz do Senhor! Gostaria de contar com seu apoio, como '+recipient.toLowerCase()+' do departamento '+selected.name+'. Na conferência do culto de '+br(date)+' ('+type+'), '+(selected.done?'a chamada está registrada.':'não localizamos a chamada no painel.')+(selected.missing.length?' Também precisamos conferir as datas '+selected.missing.map(br).join(', ')+'.':'')+' Por favor, verifique se as chamadas foram feitas, se ficaram pendentes no aparelho ou se houve dificuldade de sincronização. Estamos à disposição para ajudar. Deus abençoe!':'';
+ const message=selected?'*IEAD-JOTA | CONGREGAÇÃO JK*\n*ORIENTAÇÃO OFICIAL — CHAMADAS E RELATÓRIOS*\n\nA paz do Senhor! Gostaria de contar com seu apoio, como '+recipient.toLowerCase()+' do departamento '+selected.name+'. Na conferência do culto de '+br(date)+' ('+type+'), '+(selected.done?'a chamada está registrada.':'não localizamos a chamada no painel.')+(selected.missing.length?' Também precisamos conferir as datas '+selected.missing.map(br).join(', ')+'.':'')+' Por favor, verifique se as chamadas foram feitas, se ficaram pendentes no aparelho ou se houve dificuldade de sincronização. Solicitamos que as chamadas oficiais de quinta-feira e domingo sejam registradas e que o relatório de acompanhamento seja encaminhado à equipe autorizada de cuidado. Estamos à disposição para ajudar. Deus abençoe!':'';
  const text=edited??message;
- const copy=async()=>{try{await navigator.clipboard.writeText(text);setFeedback('Mensagem copiada. Nenhum envio realizado.');}catch{setFeedback('Selecione e copie o texto manualmente.');}};
+ const signature='\n\n*'+session.name+'*\n'+session.role+'\nMultiplica Plus | IEAD-JOTA\n[DEMONSTRAÇÃO]';
+ const copy=async()=>{try{await navigator.clipboard.writeText(text+signature);setFeedback('Mensagem copiada. Nenhum envio realizado.');}catch{setFeedback('Selecione e copie o texto manualmente.');}};
  return <section className="glass-card" style={{padding:20}}>
   <h1>Controle de chamadas por culto</h1><p>Quinta-feira e domingo são os únicos cultos obrigatórios. Outros cultos contam como atividades extras. • Demonstração</p>
+  <section style={{...card,border:'1px solid #94a3b8',margin:'12px 0'}}>
+    <h2>Central de pendências oficiais</h2><label>Mês de referência <input type="month" value={pendingMonth} onChange={e=>{if(e.target.value)setPendingMonth(e.target.value);}}/></label>
+    <p><strong>{pendingServices.reduce((n,x)=>n+x.report.pending,0)}</strong> registros departamentais pendentes em {pendingServices.length} cultos oficiais encerrados.</p>
+    {pendingServices.map(x=><article key={x.day} style={{padding:'10px 0',borderTop:'1px solid #94a3b8'}}><strong>{br(x.day)} · {x.type} · {x.report.pending} pendência(s)</strong><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}>{x.report.rows.filter(r=>!r.done).map(r=><button key={r.id} type="button" className="btn btn-secondary btn-small" onClick={()=>{setDate(x.day);setType(x.type);setFilter('pending');select(r.id);}}>{r.name}</button>)}</div></article>)}
+    {!pendingServices.length&&<p>Sem pendências nos cultos oficiais encerrados deste mês.</p>}
+    <small>Cultos do dia e futuros não geram atraso antecipado. O relatório registra a ausência da chamada, independentemente do motivo informado.</small>
+  </section>
   <div style={{...grid,margin:'16px 0'}}>
    <label>Data do culto <input type="date" value={date} onChange={e=>{if(e.target.value){setDate(e.target.value);setType(officialType(e.target.value)||'Manual');select('');}}}/></label>
    <label>Tipo de culto <select value={type} onChange={e=>{setType(e.target.value as AttendanceRecord['type']);select('');}}>{types.map(t=><option key={t}>{t}</option>)}</select></label>
