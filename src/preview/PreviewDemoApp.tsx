@@ -1,7 +1,7 @@
 // Sandbox 8.5: sample people only. Never hydrate from localStorage/IndexedDB,
 // never call production login, and never persist edits or synchronize to Supabase.
 import { lazy, Suspense, useState } from 'react';
-import { DemoDeviceAudit, DemoCallOverview, canReviewCalls } from './PreviewDepartmentFollowup';
+import { DemoDeviceAudit, DemoCallOverview, DemoCallShortcut, canReviewCalls } from './PreviewDepartmentFollowup';
 import type { AppDatabase, UserSession, Person, Department, AttendanceRecord } from '../services/db';
 import {
   LayoutDashboard, Users, ClipboardCheck, HeartHandshake, BarChart3,
@@ -225,7 +225,7 @@ export default function PreviewDemoApp() {
         </div>}
         <main className="preview-demo-main" id="main-content">
           <Suspense fallback={<div className="preview-demo-loading" role="status">Carregando tela de demonstração…</div>}>
-            {view==='inicio'&&canReviewCalls(demoSession)&&<section className="glass-card" style={{padding:'1rem',marginBottom:'1rem'}}><strong>Acompanhamento das chamadas</strong><p>Confira registros e pendências por culto e prepare orientações para os departamentos.</p><button type="button" className="btn btn-primary btn-small" onClick={()=>navigate('controle-chamadas')}>Abrir controle de chamadas</button></section>}
+            {view==='inicio'&&<DemoCallShortcut db={db} session={demoSession} onOpen={()=>navigate('controle-chamadas')}/>}
             {renderContent()}
           </Suspense>
         </main>
