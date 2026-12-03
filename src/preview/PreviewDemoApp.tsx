@@ -1,7 +1,8 @@
 // Sandbox 8.5: sample people only. Never hydrate from localStorage/IndexedDB,
 // never call production login, and never persist edits or synchronize to Supabase.
 import { lazy, Suspense, useState } from 'react';
-import { DemoDeviceAudit, DemoCallOverview, DemoCallShortcut, canReviewCalls } from './PreviewDepartmentFollowup';
+import { DemoDeviceAudit, DemoCallOverview, DemoCallShortcut, DemoDepartmentRanking, canReviewCalls, type DemoFollowup } from './PreviewDepartmentFollowup';
+import { DemoCareReport } from './PreviewCareReport';
 import type { AppDatabase, UserSession, Person, Department, AttendanceRecord } from '../services/db';
 import {
   LayoutDashboard, Users, ClipboardCheck, HeartHandshake, BarChart3,
@@ -87,11 +88,21 @@ export function createPreviewDemoDatabase():AppDatabase {
       });
     }
   }
+  // Synthetic Thursday services and optional activities for the departmental ranking.
+  for(let week=0;week<5;week++){
+    for(let d=0;d<DEPARTMENTS.length;d++){
+      if(d===1&&week<2)continue;
+      const group=people.filter(p=>p.department===DEPARTMENTS[d]&&p.status==='Ativo');
+      const date=daysFromToday(sundayOffset()-3-week*7);
+      attendances.push({id:'demo-thu-'+d+'-'+week,date,type:'Quinta',department:DEPARTMENTS[d],presentIds:group.filter((_,i)=>(i+d+week)%4!==0).map(p=>p.id),updatedAt:date+'T23:45:00Z',updatedBy:group[0]?.id});
+      if((d+week)%3===0){const extra=daysFromToday(sundayOffset()-5-week*7);attendances.push({id:'demo-extra-'+d+'-'+week,date:extra,type:'Terça',department:DEPARTMENTS[d],presentIds:group.map(p=>p.id)});}
+    }
+  }
   const month=daysFromToday(0).slice(0,7);
   return {
     people,departments,attendances,
     goals:[{month,targetMembers:40,targetAttendanceRate:85}],
-    pastoralLogs:[],
+    pastoralLogs:people.filter((p,i)=>p.status==='Ativo'&&i%3!==1).map((p,i)=>({id:'demo-care-'+i,personId:p.id,date:daysFromToday(-i%5),type:i%2?'Ligação':'Mensagem',notes:'Contato fictício de demonstração',recordedBy:'demo-leader'})),
     activityLogs:[],
     activityLogCount:0,
     weeklyMissions:[],
@@ -105,6 +116,7 @@ export function createPreviewDemoDatabase():AppDatabase {
 }
 const DEMO_SESSION:UserSession = {code:'DEMO',role:'Pastor Admin',name:'Usuário Demonstração'};
 const DEMO_LEADER:UserSession={code:'DEMO_LIDER',personId:'demo-leader',role:'Líder',name:'Líder de demonstração',department:DEPARTMENTS[1]};
+const DEMO_DEPT_SECRETARY:UserSession={code:'DEMO_SECRETARIO_DEP',personId:'demo-dept-secretary',role:'Membro',name:'Secretário de demonstração',department:DEPARTMENTS[1]};
 const DEMO_SECRETARY:UserSession={code:'DEMO_SECRETARIA',role:'Secretaria Geral',name:'Secretaria de demonstração'};
 const DEMO_PASTOR:UserSession={...DEMO_SESSION,role:'Pastor',name:'Pastor de demonstração'};
 const MENU = [
@@ -119,16 +131,24 @@ const MENU = [
   {id:'aniversariantes',label:'Aniversariantes',icon:Cake},
   {id:'missoes-especiais',label:'Missões especiais',icon:Sparkles},
   {id:'tutorial',label:'Ajuda e tutorial',icon:BookOpen},
-  {id:'controle-chamadas',label:'Controle de chamadas',icon:ClipboardCheck},
+  {id:'controle-chamadas',label:'Central de pendências',icon:ClipboardCheck},
+  {id:'ranking-departamentos',label:'Ranking departamental',icon:BarChart3},
+  {id:'relatorio-cuidado',label:'Relatório para equipe',icon:HeartHandshake},
   {id:'configuracoes',label:'Configurações',icon:Settings},
 ] as const;
 type ViewName=typeof MENU[number]['id'];
 
 export default function PreviewDemoApp() {
   const [db,setDb]=useState<AppDatabase>(createPreviewDemoDatabase);
-  const [profile,setProfile]=useState<'pastor'|'secretaria'|'lider'>('pastor');
-  const demoSession=profile==='lider'?DEMO_LEADER:profile==='secretaria'?DEMO_SECRETARY:DEMO_PASTOR;
-  const visibleMenu=MENU.filter(item=>item.id==='controle-chamadas'?canReviewCalls(demoSession):profile!=='lider'||item.id!=='departamentos');
+  const [profile,setProfile]=useState<'pastor'|'secretaria'|'lider'|'secretario-dep'>('pastor');
+  const [followups,setFollowups]=useState<DemoFollowup[]>([]);
+  const demoSession=profile==='lider'?DEMO_LEADER:profile==='secretaria'?DEMO_SECRETARY:profile==='secretario-dep'?DEMO_DEPT_SECRETARY:DEMO_PASTOR;
+  const visibleMenu=MENU.filter(item=>{
+    if(item.id==='controle-chamadas'||item.id==='ranking-departamentos')return canReviewCalls(demoSession);
+    if(item.id==='relatorio-cuidado')return canReviewCalls(demoSession)||profile==='lider'||profile==='secretario-dep';
+    if(profile==='secretario-dep')return ['inicio','tutorial','relatorio-cuidado'].includes(item.id);
+    return profile!=='lider'||item.id!=='departamentos';
+  });
   const [view,setView]=useState<ViewName>('inicio');
   const [targetDepartment,setTargetDepartment]=useState<string|undefined>();
   const [moreOpen,setMoreOpen]=useState(false);
@@ -150,6 +170,8 @@ export default function PreviewDemoApp() {
   };
   const blocked = () => notify('Esta operação está bloqueada na demonstração e não será enviada ao Supabase.');
   const renderContent=() => {
+    if(profile==='secretario-dep'&&view==='inicio')return <p>Perfil departamental demonstrativo. Utilize o relatório para a equipe de cuidado.</p>;
+    if(!visibleMenu.some(item=>item.id===view))return null;
     switch(view){
       case 'inicio':return <InicioView db={db} session={demoSession} onNavigate={navigate}/>;
       case 'dashboard':return <DashboardView db={db} session={demoSession} onNavigate={navigate} onOpenQuickAdd={blocked} onUpdateDatabase={updateDb}/>;
@@ -170,10 +192,12 @@ export default function PreviewDemoApp() {
       case 'aniversariantes':return <BirthdaysView db={db} session={demoSession}/>;
       case 'missoes-especiais':return <SpecialMissionsView db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
       case 'tutorial':return <TutorialView session={demoSession}/>;
-      case 'controle-chamadas':return <DemoCallOverview db={db} session={demoSession}/>;
+      case 'controle-chamadas':return <DemoCallOverview db={db} session={demoSession} followups={followups} onFollowup={entry=>setFollowups(previous=>[entry,...previous])}/>;
+      case 'ranking-departamentos':return <DemoDepartmentRanking db={db} session={demoSession}/>;
+      case 'relatorio-cuidado':return <DemoCareReport db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'}/>;
       case 'configuracoes':if(profile==='lider')return <DemoDeviceAudit db={db} session={demoSession}/>;
         return <SettingsView db={db} session={demoSession}
-        onResetData={()=>{setDb(createPreviewDemoDatabase());notify('Apenas os dados fictícios foram restaurados.');}}
+        onResetData={()=>{setDb(createPreviewDemoDatabase());setFollowups([]);notify('Apenas os dados fictícios foram restaurados.');}}
         onUpdateGoals={goals=>updateDb({...db,goals})}
         onUpdateDatabase={updateDb}
         onForcePull={blocked} onForcePush={blocked}/>;
@@ -195,7 +219,7 @@ export default function PreviewDemoApp() {
           <strong>VERSÃO 8.5 • DEMONSTRAÇÃO ISOLADA</strong>
           <span>Dados 100% fictícios · sem conexão com o banco oficial</span>
         </div>
-        <button type="button" onClick={()=>{setDb(createPreviewDemoDatabase());notify('Dados fictícios restaurados.');}}>
+        <button type="button" onClick={()=>{setDb(createPreviewDemoDatabase());setFollowups([]);notify('Dados fictícios restaurados.');}}>
           <RefreshCw size={15} aria-hidden="true"/> Restaurar exemplos
         </button>
       </header>
@@ -218,7 +242,7 @@ export default function PreviewDemoApp() {
             <img src="/logo.png" alt=""/>
             <div><strong>Multiplica Plus</strong><small>IEAD-JOTA · Protótipo seguro</small></div>
           </div>
-          <div className="preview-demo-topbar-right"><label>Perfil de teste <select aria-label="Perfil de teste" value={profile} onChange={e=>{setProfile(e.target.value as typeof profile);setView('inicio');setTargetDepartment(undefined);setMoreOpen(false);}}><option value="pastor">Pastor</option><option value="secretaria">Secretaria Geral</option><option value="lider">Líder</option></select></label></div>
+          <div className="preview-demo-topbar-right"><label>Perfil de teste <select aria-label="Perfil de teste" value={profile} onChange={e=>{setProfile(e.target.value as typeof profile);setView('inicio');setTargetDepartment(undefined);setMoreOpen(false);}}><option value="pastor">Pastor</option><option value="secretaria">Secretaria Geral</option><option value="lider">Líder</option><option value="secretario-dep">Secretário departamental (teste)</option></select></label></div>
         </div>
         {notice && <div className="preview-demo-toast" role="status">
           <span>{notice}</span><button onClick={()=>setNotice('')} aria-label="Fechar aviso"><X size={16}/></button>
@@ -226,6 +250,7 @@ export default function PreviewDemoApp() {
         <main className="preview-demo-main" id="main-content">
           <Suspense fallback={<div className="preview-demo-loading" role="status">Carregando tela de demonstração…</div>}>
             {view==='inicio'&&<DemoCallShortcut db={db} session={demoSession} onOpen={()=>navigate('controle-chamadas')}/>}
+            {view==='inicio'&&<section className="glass-card" style={{padding:16,marginBottom:16}}><strong>Relatório para a equipe de cuidado</strong><p>Prepare a mensagem oficial do culto para o grupo autorizado do departamento.</p><button type="button" className="btn btn-primary btn-small" onClick={()=>navigate('relatorio-cuidado')}>Preparar relatório de acompanhamento</button>{canReviewCalls(demoSession)&&<button type="button" className="btn btn-secondary btn-small" style={{marginLeft:8}} onClick={()=>navigate('ranking-departamentos')}>Ver ranking departamental</button>}</section>}
             {renderContent()}
           </Suspense>
         </main>
