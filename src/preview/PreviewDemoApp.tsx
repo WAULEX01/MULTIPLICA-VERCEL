@@ -1,9 +1,10 @@
 // Sandbox 8.5: sample people only. Never hydrate from localStorage/IndexedDB,
 // never call production login, and never persist edits or synchronize to Supabase.
 import { lazy, Suspense, useState } from 'react';
-import { DemoDeviceAudit, DemoCallOverview, DemoCallShortcut, DemoDepartmentRanking, canReviewCalls, type DemoFollowup } from './PreviewDepartmentFollowup';
+import { DemoDeviceAudit, DemoCallOverview, DemoDepartmentRanking, canReviewCalls, type DemoFollowup } from './PreviewDepartmentFollowup';
 import { DemoCareReport } from './PreviewCareReport';
 import { DemoAdminCenter, DemoCareCenter, DemoSimpleRadar } from './PreviewAdminCare';
+import { PortalHome, PORTAL_GROUPS } from './PreviewEbdPortal';
 import type { AppDatabase, UserSession, Person, Department, AttendanceRecord } from '../services/db';
 import {
   LayoutDashboard, Users, ClipboardCheck, HeartHandshake, BarChart3,
@@ -11,7 +12,6 @@ import {
   PanelLeftClose, PanelLeftOpen, Menu, X, RefreshCw,
 } from 'lucide-react';
 
-const InicioView = lazy(() => import('../views/InicioView').then(m => ({default:m.InicioView})));
 const DashboardView = lazy(() => import('../views/DashboardView').then(m => ({default:m.DashboardView})));
 const PeopleListView = lazy(() => import('../views/PeopleListView').then(m => ({default:m.PeopleListView})));
 const AttendanceView = lazy(() => import('../views/AttendanceView').then(m => ({default:m.AttendanceView})));
@@ -166,6 +166,7 @@ export default function PreviewDemoApp() {
     if(!visibleMenu.some(item=>item.id===next))return;
     setAdvancedRadar(false);
     setView(next as ViewName);
+    window.scrollTo({top:0,behavior:'instant'});
     setTargetDepartment(department);
     setMoreOpen(false);
   };
@@ -175,10 +176,9 @@ export default function PreviewDemoApp() {
   };
   const blocked = () => notify('Esta operação está bloqueada na demonstração e não será enviada ao Supabase.');
   const renderContent=() => {
-    if(profile==='secretario-dep'&&view==='inicio')return <p>Perfil departamental demonstrativo. Utilize o relatório para a equipe de cuidado.</p>;
     if(!visibleMenu.some(item=>item.id===view))return null;
     switch(view){
-      case 'inicio':return <InicioView db={db} session={demoSession} onNavigate={navigate}/>;
+      case 'inicio':return <PortalHome db={db} session={demoSession} allowed={visibleMenu.map(item=>item.id)} onNavigate={navigate} departmentSecretary={profile==='secretario-dep'}/>;
       case 'dashboard':return <DashboardView db={db} session={demoSession} onNavigate={navigate} onOpenQuickAdd={blocked} onUpdateDatabase={updateDb}/>;
       case 'membros':return <PeopleListView db={db} session={demoSession}
         onUpdatePeople={people=>updateDb({...db,people})}
@@ -209,10 +209,13 @@ export default function PreviewDemoApp() {
         onForcePull={blocked} onForcePush={blocked}/>;
     }
   };
+  const mobileIds:ViewName[]=profile==='secretario-dep'?['inicio','central-cuidados','radar']:['inicio','presenca','central-cuidados','membros'];
+  const groups=PORTAL_GROUPS.map(group=>({label:group.label,items:visibleMenu.filter(item=>(group.ids as readonly string[]).includes(item.id))})).filter(group=>group.items.length);
+  const pageTitle=visibleMenu.find(item=>item.id===view)?.label||'Início';
   const navItem=(id:ViewName,label:string,Icon:typeof MENU[number]['icon'])=>(
     <button type="button" key={id}
       className={`preview-nav-item ${view===id?'active':''}`}
-      aria-current={view===id?'page':undefined}
+      aria-current={view===id?'page':undefined} title={label} aria-label={label}
       onClick={()=>navigate(id)}>
       <Icon size={19} aria-hidden="true"/><span>{label}</span>
     </button>
@@ -235,7 +238,7 @@ export default function PreviewDemoApp() {
           {!collapsed&&<div><strong>Multiplica Plus</strong><small>Portal 8.5 • Teste seguro</small></div>}
         </div>
         <nav className="preview-demo-sidebar-list">
-          {visibleMenu.map(item=>navItem(item.id,item.label,item.icon))}
+          {groups.map(group=><section key={group.label} className="mp85-nav-group"><h3>{group.label}</h3>{group.items.map(item=>navItem(item.id,item.label,item.icon))}</section>)}
         </nav>
         <button type="button" className="preview-demo-collapse" onClick={()=>setCollapsed(!collapsed)}>
           {collapsed?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}
@@ -246,24 +249,24 @@ export default function PreviewDemoApp() {
         <div className="preview-demo-topbar">
           <div className="preview-demo-topbar-brand">
             <img src="/logo.png" alt=""/>
-            <div><strong>Multiplica Plus</strong><small>IEAD-JOTA · Protótipo seguro</small></div>
+            <div><strong>{pageTitle}</strong><small>Multiplica Plus · IEAD-JOTA</small></div>
           </div>
-          <div className="preview-demo-topbar-right"><label>Perfil de teste <select aria-label="Perfil de teste" value={profile} onChange={e=>{setProfile(e.target.value as typeof profile);setAdvancedRadar(false);setView('inicio');setTargetDepartment(undefined);setMoreOpen(false);}}><option value="pastor">Pastor</option><option value="secretaria">Secretaria Geral</option><option value="lider">Líder</option><option value="secretario-dep">Secretário departamental (teste)</option></select></label></div>
+          <div className="preview-demo-topbar-right mp85-profile"><label>Perfil de teste <select aria-label="Perfil de teste" value={profile} onChange={e=>{setProfile(e.target.value as typeof profile);setAdvancedRadar(false);setView('inicio');setTargetDepartment(undefined);setMoreOpen(false);}}><option value="pastor">Pastor</option><option value="secretaria">Secretaria Geral</option><option value="lider">Líder</option><option value="secretario-dep">Secretário departamental (teste)</option></select></label></div>
         </div>
         {notice && <div className="preview-demo-toast" role="status">
           <span>{notice}</span><button onClick={()=>setNotice('')} aria-label="Fechar aviso"><X size={16}/></button>
         </div>}
         <main className="preview-demo-main" id="main-content">
           <Suspense fallback={<div className="preview-demo-loading" role="status">Carregando tela de demonstração…</div>}>
-            {view==='inicio'&&<DemoCallShortcut db={db} session={demoSession} onOpen={()=>navigate('controle-chamadas')}/>}
-            {view==='inicio'&&canReviewCalls(demoSession)&&<section className="glass-card" style={{padding:16,marginBottom:16}}><h2>Administração pastoral</h2><p>Veja a evolução dos departamentos e o relatório executivo.</p><button type="button" className="btn btn-primary" onClick={()=>navigate('administracao')}>Abrir administração</button></section>}
-            {view==='inicio'&&<section className="glass-card" style={{padding:16,marginBottom:16}}><strong>Central de cuidados</strong><p>Prepare a mensagem oficial do culto para o grupo autorizado do departamento.</p><button type="button" className="btn btn-primary btn-small" onClick={()=>navigate('central-cuidados')}>Abrir central de cuidados</button>{canReviewCalls(demoSession)&&<button type="button" className="btn btn-secondary btn-small" style={{marginLeft:8}} onClick={()=>navigate('ranking-departamentos')}>Ver ranking departamental</button>}</section>}
+            {view!=='inicio'&&<div className="mp85-page-heading"><button type="button" onClick={()=>navigate('inicio')}>Início</button><span aria-hidden="true">/</span><strong>{pageTitle}</strong></div>}
+            <div className={view==='inicio'?'mp85-home-host':'mp85-module'} key={view}>
             {renderContent()}
+            </div>
           </Suspense>
         </main>
       </div>
       <nav className="preview-demo-mobile-nav" aria-label="Navegação no celular">
-        {visibleMenu.filter(item=>['inicio','membros','presenca','radar'].includes(item.id)).map(item=>navItem(item.id,item.label,item.icon))}
+        {mobileIds.map(id=>visibleMenu.find(item=>item.id===id)).filter(item=>item!==undefined).map(item=>navItem(item.id,item.id==='presenca'?'Chamadas':item.id==='central-cuidados'?'Cuidado':item.label,item.icon))}
         <button type="button" className={`preview-nav-item ${moreOpen?'active':''}`} aria-expanded={moreOpen} onClick={()=>setMoreOpen(!moreOpen)}>
           <Menu size={19}/><span>Mais</span>
         </button>
@@ -272,7 +275,7 @@ export default function PreviewDemoApp() {
         <button type="button" className="preview-demo-more-backdrop" aria-label="Fechar menu" onClick={()=>setMoreOpen(false)}/>
         <section className="preview-demo-more-panel" role="dialog" aria-modal="true" aria-label="Outras telas">
           <div className="preview-demo-more-header"><strong>Outras telas</strong><button type="button" onClick={()=>setMoreOpen(false)} aria-label="Fechar"><X size={19}/></button></div>
-          <div className="preview-demo-more-grid">{visibleMenu.filter(item=>!['inicio','membros','presenca','radar'].includes(item.id)).map(item=>navItem(item.id,item.label,item.icon))}</div>
+          <div className="mp85-more-groups">{groups.map(group=>{const items=group.items.filter(item=>!mobileIds.includes(item.id));return items.length?<section key={group.label}><h3>{group.label}</h3><div className="preview-demo-more-grid">{items.map(item=>navItem(item.id,item.label,item.icon))}</div></section>:null;})}</div>
         </section>
       </div>}
     </div>
