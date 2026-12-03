@@ -832,6 +832,7 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
                       <UserPlus size={16} /> Cadastrar Membro
                     </button>
                   </div>
+      </div>
 
       <section className="ebd-people-overview" aria-label="Resumo dos cadastros">
         <div className="ebd-people-overview-card"><span>Ativos</span><strong>{activeCount}</strong><small>Pessoas em acompanhamento</small></div>
@@ -982,7 +983,6 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
                   </div>
       </div>
 
-      </div>
       <div className="ebd-people-results-heading">
         <div><span className="ebd-page-eyebrow">LISTA DE PESSOAS</span><h3>Cadastros encontrados</h3></div>
         <span className="ebd-people-results-count">{filteredPeople.length} registros</span>
