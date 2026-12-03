@@ -125,3 +125,22 @@ describe('8.5 administration and measurable department evolution',()=>{
   expect(row.score).toBe(1);expect(row).not.toHaveProperty('cared');expect(row).not.toHaveProperty('interactions');
  });
 });
+
+
+describe('8.5 EBD portal navigation',()=>{
+ it('groups every existing screen once and keeps the portal independent of storage and network',async()=>{
+  const {PORTAL_GROUPS}=await import('../src/preview/PreviewEbdPortal');
+  const ids=PORTAL_GROUPS.flatMap(group=>[...group.ids]);
+  expect(new Set(ids).size).toBe(ids.length);
+  const app=source('src/preview/PreviewDemoApp.tsx');
+  const menu=app.slice(app.indexOf('const MENU = ['),app.indexOf('type ViewName='));
+  const menuIds=[...menu.matchAll(/id:'([^']+)'/g)].map(m=>m[1]);
+  expect([...ids].sort()).toEqual(menuIds.sort());
+  expect(app).toContain('<PortalHome');
+  expect(app).toContain('groups.map');
+  expect(app).toContain('if(!visibleMenu.some(item=>item.id===view))return null;');
+  const home=source('src/preview/PreviewEbdPortal.tsx');
+  expect(home).not.toMatch(/\b(?:localStorage|sessionStorage|indexedDB|fetch)\b/);
+  expect(home).toContain('allowed.includes');
+ });
+});
