@@ -228,8 +228,8 @@ export default function PreviewDemoApp() {
           <strong>VERSÃO 8.5 • DEMONSTRAÇÃO ISOLADA</strong>
           <span>Dados 100% fictícios · sem conexão com o banco oficial</span>
         </div>
-        <button type="button" onClick={()=>{setDb(createPreviewDemoDatabase());setFollowups([]);notify('Dados fictícios restaurados.');}}>
-          <RefreshCw size={15} aria-hidden="true"/> Restaurar exemplos
+        <button type="button" title="Restaurar exemplos" aria-label="Restaurar exemplos fictícios" onClick={()=>{if(!window.confirm('Restaurar os exemplos e descartar as alterações desta demonstração?'))return;setDb(createPreviewDemoDatabase());setFollowups([]);notify('Dados fictícios restaurados.');}}>
+          <RefreshCw size={17} aria-hidden="true"/><span className="mp85-reset-label">Restaurar exemplos</span>
         </button>
       </header>
       <aside className="preview-demo-sidebar" aria-label="Navegação de teste">
