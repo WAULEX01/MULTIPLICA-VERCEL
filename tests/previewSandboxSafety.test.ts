@@ -109,3 +109,19 @@ describe('8.5 official dates, voluntary care and WhatsApp report',()=>{
   expect(buildCareReport(db,'A','2026-11-29','Domingo').ready).toBe(false);
  });
 });
+
+
+describe('8.5 administration and measurable department evolution',()=>{
+ it('limits device monitoring to pastoral profiles and measures recorded activity, not external contacts',async()=>{
+  const {canMonitorSync,departmentGrowth}=await import('../src/preview/PreviewAdminCare');
+  const base={code:'DEMO',name:'Demo'};
+  expect(canMonitorSync({...base,role:'Pastor'})).toBe(true);
+  expect(canMonitorSync({...base,role:'Pastor Admin'})).toBe(true);
+  expect(canMonitorSync({...base,role:'Secretaria Geral'})).toBe(false);
+  expect(canMonitorSync({...base,role:'Líder'})).toBe(false);
+  const db:import('../src/services/db').AppDatabase={people:[{id:'p',name:'Exemplo',phone:'',department:'A',role:'Membro',status:'Ativo',startDate:'2026-11-01',createdAt:'2026-11-01'}],goals:[],pastoralLogs:[{id:'x',personId:'p',date:'2026-11-25',type:'Mensagem',notes:'Exemplo',recordedBy:'demo'}],departments:[{id:'a',name:'A',description:''}],attendances:[{id:'a',date:'2026-11-29',department:'A',type:'Domingo',presentIds:[]}]};
+  const row=departmentGrowth(db,'2026-11','2026-12-01')[0];
+  expect(row.active).toBe(1);expect(row.newRecords).toBe(1);expect(row.previousRecords).toBe(0);
+  expect(row.score).toBe(1);expect(row).not.toHaveProperty('cared');expect(row).not.toHaveProperty('interactions');
+ });
+});
