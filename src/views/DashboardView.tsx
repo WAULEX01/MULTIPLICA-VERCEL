@@ -645,7 +645,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
   const growthDatalabelsPlugins = useMemo(() => [growthDatalabelsPlugin], [growthDatalabelsPlugin]);
 
   return (
-    <div className="page-container animate-fade">
+    <div className="page-container animate-fade mp85-dashboard">
       {/* TypeUI: improved heading hierarchy */}
       <div className="view-header mb-8">
         <div>
@@ -709,7 +709,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
       </section>
 
       {/* TypeUI: stats cards with consistent spacing */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8 mp85-dashboard-stats">
         {/* Total de Membros */}
         <div className="card card-elevated flex items-center gap-5 p-6">
           <div className="avatar avatar-lg bg-primary/10 text-primary flex items-center justify-center">
@@ -787,7 +787,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
         <h3 className="text-lg font-semibold mb-4">Crescimento e Participação</h3>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Gráfico de Crescimento */}
-          <div className="card card-elevated flex flex-col" style={{ height: "380px" }}>
+          <div className="card card-elevated flex flex-col mp85-chart-card" style={{ height: "380px" }}>
             <div className="flex justify-between items-center mb-6">
               <div>
                 <h3 className="text-lg font-semibold flex items-center gap-2">
@@ -887,7 +887,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
 
         {/* Gráfico de Presença semanal - Não mostra para Multiplicador */}
         {!isMultiplicador && (
-          <div className="card card-elevated flex flex-col" style={{ height: "420px" }}>
+          <div className="card card-elevated flex flex-col mp85-chart-card" style={{ height: "420px" }}>
             <div className="flex justify-between items-start mb-4 flex-wrap gap-3">
               <div>
                 <h3 className="text-lg font-semibold mb-0.5 flex items-center gap-2">
@@ -1020,7 +1020,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
               marginBottom: '2rem'
             }}>
           {/* Painel 1: Ativaçíontas */}
-          <div className="glass-card" style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', height: '380px' }}>
+          <div className="glass-card mp85-engagement-card" style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
               <h4 style={{ fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-text-main)' }}>
                 <Award size={18} style={{ color: 'var(--power-orange)' }} />
@@ -1031,7 +1031,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
               </span>
             </div>
 
-            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.75rem', paddingRight: '0.25rem' }}>
+            <div className="mp85-engagement-list">
               {activationStaff.length === 0 ? (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--power-muted)', fontSize: '0.85rem' }}>
                   Nenhum líder cadastrado.
@@ -1043,8 +1043,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
                     <div key={p.id} className="p-4 rounded-xl border flex flex-col gap-2" style={{ background: "var(--power-raised)", borderColor: "var(--border-color)" }}>
                       <div className="flex justify-between items-start flex-wrap gap-2">
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold truncate" style={{ color: "var(--color-text-main)" }}>{p.name}</p>
-                          <p className="text-xs text-muted mt-0.5 truncate">{p.role} • {p.department.split(' ')[0]}</p>
+                          <p className="text-sm font-semibold" style={{ color: "var(--color-text-main)", overflowWrap: "anywhere" }}>{p.name}</p>
+                          <p className="text-xs text-muted mt-0.5">{p.role} • {p.department}</p>
                         </div>
                         <div>
                           {isActivated ? (
@@ -1084,7 +1084,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
           </div>
 
           {/* Painel 2: Ranking de acessos */}
-          <div className="glass-card" style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', height: '380px' }}>
+          <div className="glass-card mp85-engagement-card" style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column' }}>
               <div style={{ marginBottom: '1.25rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <h4 style={{ fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-text-main)' }}>
                   <Trophy size={18} style={{ color: '#ea580c' }} />
@@ -1092,7 +1092,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
                 </h4>
               </div>
 
-              <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.75rem', paddingRight: '0.25rem' }}>
+              <div className="mp85-engagement-list">
                 {rankedStaff.length === 0 ? (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--power-muted)', fontSize: '0.85rem' }}>
                     Nenhuma atividade registrada.
@@ -1103,7 +1103,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
                     const rankBg = index === 0 ? 'rgba(251, 191, 36, 0.1)' : index === 1 ? 'rgba(148, 163, 184, 0.1)' : index === 2 ? 'rgba(180, 83, 9, 0.1)' : 'rgba(100, 116, 139, 0.05)';
                     return (
                       <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.65rem 0.85rem', background: 'var(--power-raised)', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', maxWidth: '65%' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0, flex: 1 }}>
                           <span style={{ 
                             display: 'inline-flex', 
                             alignItems: 'center', 
@@ -1119,8 +1119,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
                             {index + 1}º
                           </span>
                           <div style={{ overflow: 'hidden' }}>
-                            <p style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-text-main)', margin: 0, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{p.name}</p>
-                            <p style={{ fontSize: '0.725rem', color: 'var(--power-muted)', margin: '0.1rem 0 0', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{p.role}</p>
+                            <p style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-text-main)', margin: 0, overflowWrap: 'anywhere', whiteSpace: 'normal' }}>{p.name}</p>
+                            <p style={{ fontSize: '0.725rem', color: 'var(--power-muted)', margin: '0.1rem 0 0', overflowWrap: 'anywhere', whiteSpace: 'normal' }}>{p.role}</p>
                           </div>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.25rem' }}>
@@ -1153,7 +1153,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
 
       <div style={{ marginTop: '3rem', borderTop: '1px dashed var(--border-color)', paddingTop: '2rem', marginBottom: '2rem' }}>
         <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '1.25rem', color: 'var(--color-text-main)' }}>Acesso Rápido</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.5rem' }}>
           
           {/* Card 1: Fazer Chamada */}
           <div 
@@ -1318,7 +1318,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
     ) : (
       <div style={{ marginTop: '2.5rem' }}>
         <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '1.25rem', color: 'var(--color-text-main)' }}>Acesso Rápido</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.5rem' }}>
           
           {/* Card 1: Fazer Chamada */}
           <div 
