@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { buildDemoDeviceAudit } from './PreviewDeviceAuditModel';
 import { RESPONSIBILITY_ROLES, resolveResponsible, type DemoResponsibilities, type ResponsibilityRole } from './PreviewResponsibilities';
 import type { AppDatabase, UserSession, AttendanceRecord } from '../services/db';
 
@@ -12,16 +13,14 @@ const types:AttendanceRecord['type'][]=['Domingo','EBD','Segunda','Terça','Quar
 export function DemoDeviceAudit({db,session}:{db:AppDatabase;session:UserSession}){
  const [consent,setConsent]=useState(false);
  const [saved,setSaved]=useState(false);
- if(session.role!=='Líder'||!session.department)return null;
- const dept=session.department;
- const people=db.people.filter(p=>p.department===dept).map(p=>({id:p.id,name:p.name,department:p.department,status:p.status,role:p.role,updatedAt:p.updatedAt,updatedBy:p.updatedBy,deleted:p.deleted}));
- const ids=new Set(people.map(p=>p.id));
- const attendances=db.attendances.filter(a=>a.department===dept).map(a=>({id:a.id,date:a.date,type:a.type,department:a.department,presentIds:a.presentIds.filter(id=>ids.has(id)),updatedAt:a.updatedAt,updatedBy:a.updatedBy,deleted:a.deleted}));
- const activityLogs=(db.activityLogs||[]).filter(a=>a.recordedBy===session.personId||a.recordedBy===session.code).map(a=>({id:a.id,recordedBy:a.recordedBy,action:a.action,timestamp:a.timestamp}));
- const pastoralLogs=db.pastoralLogs.filter(a=>ids.has(a.personId)&&a.recordedBy===session.personId).map(a=>({id:a.id,personId:a.personId,date:a.date,type:a.type,recordedBy:a.recordedBy}));
+ const report=buildDemoDeviceAudit(db,session);
+ if(!report)return null;
+ const dept=report.department;
+ const {people,attendances,activityLogs}=report.sources.memory;
  const download=()=>{
   if(!consent)return;
-  const report={format:'multiplica-device-audit-demo-v1',simulation:true,version:'8.5.0',exportedAt:new Date().toISOString(),department:dept,user:{id:session.personId,role:session.role},sources:{memory:{people,attendances,activityLogs,pastoralLogs}},queue:[],notice:'Dados fictícios. Armazenamento real e Supabase não consultados.'};
+  const report=buildDemoDeviceAudit(db,session);
+  if(!report)return;
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='auditoria-dispositivo-DEMO.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setSaved(true);
  };
@@ -29,11 +28,11 @@ export function DemoDeviceAudit({db,session}:{db:AppDatabase;session:UserSession
   <h1>Configurações do líder</h1><p>{dept}</p><h2>Auditoria do dispositivo</h2>
   <p>Confira cadastros, chamadas e alterações antes de encaminhar o diagnóstico ao pastor.</p>
   <p><strong>Demonstração isolada:</strong> somente dados fictícios em memória. Nenhum armazenamento real foi consultado.</p>
-  <div style={grid}>{[['Cadastros',people.length],['Chamadas',attendances.length],['Atividades próprias',activityLogs.length],['Pendências simuladas',0]].map(([label,n])=><div className="glass-card" style={card} key={label}><small>{label}</small><h2>{n}</h2></div>)}</div>
+  <div style={grid}>{[['Cadastros',people.length],['Chamadas',attendances.length],['Atividades próprias',activityLogs.length],['Fila do aparelho','Não consultada']].map(([label,n])=><div className="glass-card" style={card} key={label}><small>{label}</small><h2>{n}</h2></div>)}</div>
   <p><label><input type="checkbox" checked={consent} onChange={e=>{setConsent(e.target.checked);setSaved(false);}}/> Autorizo a exportação de demonstração.</label></p>
   <button type="button" className="btn btn-primary" disabled={!consent} onClick={download}>Exportar auditoria (JSON)</button>
   {saved&&<p role="status">Arquivo demonstrativo gerado. Nenhum dado transmitido.</p>}
-  <p><small>Sem senhas, tokens, restauração ou sincronização forçada.</small></p>
+  <p><small>Exportação por campos permitidos. A fila real não foi lida: quantidade desconhecida, não zero. Sem restauração ou sincronização forçada.</small></p>
  </section>;
 }
 
