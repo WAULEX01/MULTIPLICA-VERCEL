@@ -27,7 +27,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
   const [loadedLogs, setLoadedLogs] = useState<any[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [showFullAudit, setShowFullAudit] = useState(false);
-  const [showAllRecentPeople, setShowAllRecentPeople] = useState(false);
+  const [recentPeopleLimit, setRecentPeopleLimit] = useState(0);
+  useEffect(() => { setRecentPeopleLimit(0); }, [session.role, session.department, session.personId]);
   const [attendanceWeeks, setAttendanceWeeks] = useState<number>(2); // F1: período do gráfico (1/2/3/4 semanas)
   const [chartsReady, setChartsReady] = useState(false);
 
@@ -142,15 +143,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
   // departamento mantêm a lista limitada ao departamento ativo da sessão.
   const recentPeopleDepartmentFilter = isAdmin ? undefined : deptFilter;
   const recentPeople = useMemo(() => db.people
-    .filter(p => !p.deleted && (!recentPeopleDepartmentFilter || personInDepartment(p, recentPeopleDepartmentFilter)))
+    .filter(p => !p.deleted && (isAdmin || (!!recentPeopleDepartmentFilter && personInDepartment(p, recentPeopleDepartmentFilter))))
     .sort((a, b) => {
       const dateA = a.createdAt || a.startDate || '';
       const dateB = b.createdAt || b.startDate || '';
       if (dateB !== dateA) return dateB.localeCompare(dateA);
       return b.id.localeCompare(a.id);
-    }), [db.people, recentPeopleDepartmentFilter]);
-  const visibleRecentPeople = showAllRecentPeople ? recentPeople : recentPeople.slice(0, 20);
-  const hasMoreRecentPeople = recentPeople.length > 20;
+    }), [db.people, recentPeopleDepartmentFilter, isAdmin]);
+  const visibleRecentPeople = recentPeople.slice(0, recentPeopleLimit);
 
   const formatTimeOnline = (seconds: number | undefined) => {
     if (!seconds) return '0 min';
@@ -195,16 +195,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
 
   const getGreetingMessage = () => {
     const greetings = [
-      { text: "Alguém espera por você! ðŸ’–", subtext: "Bem-vindo de volta! Cada chamada, abraço ou palavra sua faz toda a diferença para o Reino. Vamos cuidar das vidas juntos!" },
-      { text: "Você é essencial no Reino! ðŸ‘‘", subtext: "Que bom ver você de novo! Esta ferramenta ajuda no controle, mas é o Senhor Deus quem garante a vitória no seu ministério! ðŸ™" },
-      { text: "Nío desanime na caminhada! ðŸ’ª", subtext: "O seu trabalho e dedicaçío ao pastorear e multiplicar têm valor eterno. Deus é a sua força e a vitória é garantida!" },
-      { text: "A paz do Senhor Jesus! ðŸ•Šï¸", subtext: "Seja muito bem-vindo! Uma palavra de carinho ou oraçío sua hoje pode mudar o dia de alguém. O Reino precisa de você!" },
-      { text: "Guerreiro(a) do Reino! ðŸ›¡ï¸", subtext: "Pronto para mais um dia de serviço e cuidado? Faça o seu melhor hoje, pois o Senhor Deus proverá a vitória!" },
-      { text: "A colheita é grande! ðŸŒ±", subtext: "Que o Senhor Deus abençoe rica e abundantemente o seu ministério neste dia. Prossiga cuidando de cada ovelha com amor!" },
+      { text: "Alguém espera por você!", subtext: "Bem-vindo de volta! Cada chamada, abraço ou palavra sua faz toda a diferença para o Reino. Vamos cuidar das vidas juntos!" },
+      { text: "Você é essencial no Reino!", subtext: "Que bom ver você de novo! Esta ferramenta ajuda no controle, mas é o Senhor Deus quem garante a vitória no seu ministério!" },
+      { text: "Não desanime na caminhada!", subtext: "O seu trabalho e dedicação ao pastorear e multiplicar têm valor eterno. Deus é a sua força e a vitória é garantida!" },
+      { text: "A paz do Senhor Jesus!", subtext: "Seja muito bem-vindo! Uma palavra de carinho ou oração sua hoje pode mudar o dia de alguém. O Reino precisa de você!" },
+      { text: "Guerreiro(a) do Reino!", subtext: "Pronto para mais um dia de serviço e cuidado? Faça o seu melhor hoje, pois o Senhor Deus proverá a vitória!" },
+      { text: "A colheita é grande!", subtext: "Que o Senhor Deus abençoe rica e abundantemente o seu ministério neste dia. Prossiga cuidando de cada ovelha com amor!" },
       { text: "Bem-vindo de volta!", subtext: "Que alegria ver você aqui! Lembre-se: o pastoreio é uma missão sublime e Deus guiará seus passos para o sucesso!" },
       { text: "Deus está na direção!", subtext: "Mais um dia para fazer a diferença. Esta ferramenta facilita a gestão, mas a unção e a garantia de vitória vêm do Senhor!" },
-      { text: "Sua dedicaçío gera frutos! ðŸ‡", subtext: "Obrigado por se doar ao pastoreio das vidas. Alguém hoje precisa do seu cuidado e atençío!" },
-      { text: "Força e í¢nimo novo! ðŸ”¥", subtext: "Que o Senhor te dê renovo e sabedoria hoje para liderar e abençoar cada participante do seu departamento!" }
+      { text: "Sua dedicação gera frutos!", subtext: "Obrigado por se doar ao pastoreio das vidas. Alguém hoje precisa do seu cuidado e atenção!" },
+      { text: "Força e ânimo novo!", subtext: "Que o Senhor te dê renovo e sabedoria hoje para liderar e abençoar cada participante do seu departamento!" }
     ];
     return greetings[dayOfMonth % greetings.length];
   };
@@ -456,14 +456,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
     const startStr = toISO(weekStart);
     const endStr = toISO(weekEnd);
     const ids = new Set<string>();
-    db.attendances
-      .filter(a => !a.deleted && a.date >= startStr && a.date <= endStr && a.date <= todayStr && (!deptFilter || isSameDepartment(a.department, deptFilter)))
-      .forEach(a => (a.presentIds || []).forEach((id: string) => ids.add(id)));
+    const records = db.attendances.filter(a => !a.deleted && a.date >= startStr && a.date <= endStr && a.date <= todayStr && (!deptFilter || isSameDepartment(a.department, deptFilter)));
+    records.forEach(a => (a.presentIds || []).forEach((id: string) => ids.add(id)));
     const count = activeMembers.filter(m => ids.has(m.id)).length;
     const total = activeMembers.length;
     const pct = total > 0 ? Math.round((count / total) * 100) : 0;
     const fmt = (dt: Date) => `${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
-    return { startStr, endStr, label: `${fmt(weekStart)} – ${fmt(weekEnd)}`, count, total, pct, ids };
+    return { startStr, endStr, label: `${fmt(weekStart)} – ${fmt(weekEnd)}`, count, total, pct, ids, hasRecords: records.length > 0, current: i === 0 };
   });
 
 
@@ -675,60 +674,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
         )}
       </div>
 
-      <section className="card card-elevated mb-8" aria-labelledby="recent-members-heading">
-        <div className="flex justify-between items-start gap-4 flex-wrap mb-6">
-          <div>
-            <p className="text-sm font-semibold text-primary mb-1">{greeting.text}</p>
-            <h2 id="recent-members-heading" className="text-xl font-bold mb-1 flex items-center gap-2">
-              <Sparkles size={20} className="text-primary" aria-hidden="true" />
-              Novos integrantes
-            </h2>
-            <p className="subtitle m-0">
-              {recentPeopleDepartmentFilter
-                ? `Boas-vindas aos últimos cadastrados em ${recentPeopleDepartmentFilter}.`
-                : 'Boas-vindas aos últimos integrantes cadastrados em todos os departamentos.'}
-            </p>
+      <section className="card card-elevated mp85-recent-panel" aria-labelledby="recent-members-heading">
+        <p className="mp85-recent-greeting">{greeting.text}</p>
+        <div className="mp85-recent-summary">
+          <span className="mp85-recent-symbol"><Sparkles size={21} aria-hidden="true" /></span>
+          <div className="mp85-recent-heading">
+            <h2 id="recent-members-heading">Novos integrantes</h2>
+            <p>{recentPeopleDepartmentFilter || 'Todos os departamentos'}</p>
           </div>
-          <span className="badge badge-active" aria-label={`${recentPeople.length} integrantes cadastrados no escopo atual`}>
-            {recentPeople.length} cadastrados
-          </span>
+          <div className="mp85-recent-total"><strong>{recentPeople.length}</strong><span>cadastrados</span></div>
         </div>
-
-        {recentPeople.length === 0 ? (
-          <p className="text-sm text-muted m-0">Ainda não há integrantes cadastrados neste departamento.</p>
-        ) : (
+        {recentPeople.length > 0 ? (
           <>
-            <ol id="recent-members-list" className="grid grid-cols-1 md:grid-cols-2 gap-3 m-0 p-0" aria-label="Integrantes cadastrados recentemente">
+            <button type="button" className="mp85-recent-toggle" aria-expanded={recentPeopleLimit > 0} aria-controls="recent-members-list"
+              onClick={() => setRecentPeopleLimit(n => n > 0 ? 0 : 5)}>
+              <span>{recentPeopleLimit > 0 ? 'Recolher lista' : 'Ver últimos integrantes'}</span>
+              {recentPeopleLimit > 0 ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+            </button>
+            <ol id="recent-members-list" className="mp85-recent-list" aria-label="Integrantes cadastrados recentemente" hidden={recentPeopleLimit === 0}>
               {visibleRecentPeople.map(person => (
-                <li key={person.id} className="list-none flex items-center justify-between gap-3 p-4 rounded-xl border" style={{ background: 'var(--power-raised)', borderColor: 'var(--border-color)' }}>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate m-0">{person.name}</p>
-                    <p className="text-xs text-muted mt-0.5 mb-0 truncate">
-                      {person.role} • {recentPeopleDepartmentFilter || person.department}
-                    </p>
-                  </div>
-                  <time className="text-xs text-muted whitespace-nowrap" dateTime={person.createdAt || person.startDate}>
-                    {formatRegistrationDate(person.createdAt || person.startDate)}
-                  </time>
+                <li key={person.id}>
+                  <span className="mp85-recent-avatar" aria-hidden="true">{person.name.trim().charAt(0).toUpperCase()}</span>
+                  <div className="mp85-recent-person"><strong>{person.name}</strong><span>{person.role} · {recentPeopleDepartmentFilter || person.department}</span></div>
+                  <time dateTime={person.createdAt || person.startDate}>{formatRegistrationDate(person.createdAt || person.startDate)}</time>
                 </li>
               ))}
             </ol>
-
-            {hasMoreRecentPeople && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm mt-5"
-                style={{ minHeight: '44px' }}
-                aria-expanded={showAllRecentPeople}
-                aria-controls="recent-members-list"
-                onClick={() => setShowAllRecentPeople(current => !current)}
-              >
-                {showAllRecentPeople ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-                {showAllRecentPeople ? 'Mostrar somente os 20 últimos' : `Ver todos os ${recentPeople.length} cadastrados`}
-              </button>
+            {recentPeopleLimit > 0 && recentPeopleLimit < recentPeople.length && (
+              <button type="button" className="mp85-recent-more" onClick={() => setRecentPeopleLimit(n => n + 10)}>Ver mais integrantes <span>{visibleRecentPeople.length} de {recentPeople.length}</span></button>
             )}
           </>
-        )}
+        ) : <p className="mp85-recent-empty">Nenhum integrante cadastrado no escopo atual.</p>}
       </section>
 
       {/* TypeUI: stats cards with consistent spacing */}
@@ -884,39 +860,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* F2 — Novo quadro: Participação por semana */}
         {!isMultiplicador && (
-          <div className="card card-elevated flex flex-col" style={{ height: "420px" }}>
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h3 className="text-lg font-semibold mb-0.5 flex items-center gap-2">
-                  <Users size={18} className="text-purple-600" />
-                  Participação por semana
-                </h3>
-                <p className="subtitle" style={{ margin: 0 }}>Membros únicos presentes em cada semana (≥1 participação)</p>
+          <section className="card card-elevated mp85-week-card" aria-labelledby="mp85-week-title">
+            <header className="mp85-week-header">
+              <span className="mp85-recent-symbol"><Users size={21} aria-hidden="true" /></span>
+              <div><h3 id="mp85-week-title">Participação por semana</h3><p>Membros únicos com pelo menos uma presença</p></div>
+            </header>
+            {activeMembers.length === 0 ? (
+              <p className="mp85-recent-empty">Nenhum membro ativo neste departamento.</p>
+            ) : (
+              <div className="mp85-week-list">
+                {weekParticipation.map(w => (
+                  <article key={w.startStr} className={`mp85-week-row${w.current ? ' is-current' : ''}`}>
+                    <div className="mp85-week-row-top">
+                      <div><strong>{w.label}</strong><small>{w.current ? 'Semana em andamento' : 'Semana encerrada'}</small></div>
+                      {w.hasRecords ? <div className="mp85-week-value"><strong>{w.pct}%</strong><span>{w.count} de {w.total}</span></div> : <span className="mp85-week-no-record">Sem registro</span>}
+                    </div>
+                    {w.hasRecords ? <div className="mp85-week-track" role="progressbar" aria-label={`Participação de ${w.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={w.pct}><span style={{ width: `${w.pct}%` }} /></div> : <div className="mp85-week-track is-unrecorded" aria-hidden="true" />}
+                  </article>
+                ))}
               </div>
-            </div>
-            <div className="flex-1 overflow-y-auto flex flex-col gap-3.5 pr-1">
-              {activeMembers.length === 0 ? (
-                <div className="flex items-center justify-center h-full text-muted">
-                  Nenhum membro ativo neste departamento.
-                </div>
-              ) : (
-                weekParticipation.map(w => (
-
-                  <div key={w.startStr}>
-                    <div className="flex justify-between items-center mb-1">
-                      <span className="text-sm font-semibold text-muted">{w.label}</span>
-                      <span className="text-xs font-bold" style={{ color: w.count > 0 ? "var(--power-orange)" : "var(--power-muted)" }}>
-                        {w.count} de {w.total} ({w.pct}%)
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(15, 23, 42, 0.5)" }}>
-                      <div className="h-full rounded-full" style={{ width: `${w.pct}%`, background: "linear-gradient(90deg, var(--power-orange) 0%, var(--power-orange) 100%)", transition: "width 0.4s" }} />
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+            )}
+            <p className="mp85-week-note">Sem registro não significa ausência. Percentuais calculados com as chamadas registradas até hoje.</p>
+          </section>
         )}
 
         {/* Gráfico de Presença semanal - Não mostra para Multiplicador */}
