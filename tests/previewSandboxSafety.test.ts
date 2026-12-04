@@ -16,8 +16,8 @@ describe('8.5 preview isolation - never allow production mutations', () => {
     expect(demo).toContain('createPreviewDemoDatabase');
     expect(demo).toContain('DEMO_SESSION');
     expect(demo).not.toMatch(/from ['"].*services\/(api|supabase|syncEngine|localPersistence|release)['"]/);
-    expect(demo).not.toMatch(/\\blocalStorage\\s*\\./);
-    expect(demo).not.toMatch(/\\bsessionStorage\\s*\\./);
+    expect(demo).not.toMatch(/\blocalStorage\s*\./);
+    expect(demo).not.toMatch(/\bsessionStorage\s*\./);
     expect(demo).not.toContain('saveDB(');
     expect(demo).not.toContain('initializeDB');
     expect(demo).not.toContain('apiPushPatches');
