@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState, useMemo } from 'react';
 import { getLocalDateISO } from '../utils/localDate';
 import { welcomeContact, welcomeMessage, welcomeWhatsApp } from '../utils/welcomeContact';
+import { AuditPresentation } from '../components/AuditPresentation';
 import type { AppDatabase, UserSession, Person } from '../services/db';
 import { getStats, getWeekKey, getMissionForMultiplicador, recordWeeklyMissionMessage, isYouthOrTeenDepartment, calculateConsecutiveAbsences, getPersonGender, isSameDepartment, personInDepartment, getSpecialMissionForMultiplicador, recordSpecialMissionMessage, canUserSelectDepartment, getUserAllowedDepartments, getDepartmentTheme, getPersonMother, compareByName } from '../services/db';
 import { Users, CheckCircle, AlertTriangle, TrendingUp, Calendar, AlertCircle, Plus, Gift, Cake, MessageSquare, BookOpen, Activity, Trophy, Award, Sparkles, Copy, Edit2, Send, Target, ChevronDown, ChevronUp } from 'lucide-react';
@@ -28,7 +29,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
   // Paginação da auditoria: logs carregados sob demanda (além dos 200 do payload)
   const [loadedLogs, setLoadedLogs] = useState<any[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
-  const [showFullAudit, setShowFullAudit] = useState(false);
+  const [auditLoadError, setAuditLoadError] = useState('');
   const [recentPeopleLimit, setRecentPeopleLimit] = useState(0);
   const [welcomePreviewId, setWelcomePreviewId] = useState<string | null>(null);
   useEffect(() => { setRecentPeopleLimit(0); setWelcomePreviewId(null); }, [session.role, session.department, session.personId]);
@@ -65,26 +66,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
     return Array.from(map.values());
   }, [db.activityLogs, loadedLogs]);
 
-  // v8.2: o Dashboard não processa milhares de auditorias na abertura.
-  // Por padrão mostra apenas os últimos 3 dias (máx. 60 itens); o restante
-  // é carregado/mostrado somente quando o usuário pedir.
-  const visibleAuditLogs = useMemo(() => {
-    const now = Date.now();
-    const threeDaysAgo = now - (3 * 24 * 60 * 60 * 1000);
-    const sorted = [...combinedLogs].sort((a: any, b: any) => {
-      const ta = new Date(a?.timestamp || 0).getTime() || 0;
-      const tb = new Date(b?.timestamp || 0).getTime() || 0;
-      return tb - ta;
-    });
-    if (showFullAudit) return sorted;
-    return sorted.filter((l: any) => {
-      const ts = new Date(l?.timestamp || 0).getTime();
-      return Number.isFinite(ts) && ts >= threeDaysAgo;
-    }).slice(0, isMobileViewport ? 30 : 60);
-  }, [combinedLogs, showFullAudit, isMobileViewport]);
-
   const loadMoreLogs = async () => {
-    if (loadingLogs) return;
+    if (loadingLogs || demoMode || !isAdmin) return;
+    setAuditLoadError('');
     setLoadingLogs(true);
     try {
       const data = await apiGetActivityLogs(combinedLogs.length, 200);
@@ -98,7 +82,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
           return Array.from(map.values());
         });
       }
-    } catch (e) { console.warn('[API] Falha ao Carregar mais registros:', e); }
+    } catch (e) { setAuditLoadError('Não foi possível carregar mais registros. Tente novamente.'); console.warn('[API] Falha ao Carregar mais registros:', e); }
     finally { setLoadingLogs(false); }
   };
 
@@ -1165,131 +1149,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
 
         </div>
 
-        {/* PAINEL DE AUDITORIA DE AtividadeS (Apenas Administradores) */}
-        {(session.role === 'Pastor' || session.role === 'Secretaria Geral' || session.role === 'Pastor Admin') && (
-          <div className="glass-card" style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem' }}>
-              <div>
-                <h4 style={{ fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-text-main)' }}>
-                  <Activity size={18} style={{ color: 'var(--color-primary)' }} />
-                  Registro de Auditoria de Líderes
-                </h4>
-                <p className="subtitle" style={{ fontSize: '0.8rem', margin: 0 }}>Últimos 3 dias por padrão • histórico completo sob demanda</p>
-              </div>
-              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--power-muted)', background: 'rgba(15, 23, 42, 0.5)', padding: '0.25rem 0.6rem', borderRadius: '50px' }}>
-                {(() => { const totalLogs = db.activityLogCount ?? (db.activityLogs || []).length; const rankSum = (db.people || []).reduce((acc: number, p: any) => acc + (p.interactionCount || 0), 0); return Math.max(totalLogs, rankSum); })()} registros
-              </span>
-            </div>
-
-            <div style={{ maxHeight: '350px', overflowY: 'auto', paddingRight: '0.5rem', display: 'flex', flexDirection: 'column' }}>
-              {(!visibleAuditLogs || visibleAuditLogs.length === 0) ? (
-                <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--power-muted)', fontSize: '0.875rem' }}>
-                  <Activity size={32} style={{ opacity: 0.3, marginBottom: '0.5rem' }} />
-                  Nenhuma ação registrada no histórico ainda.
-                </div>
-              ) : (() => {
-                const getActionColor = (act: string) => {
-                  const a = String(act || '').toLowerCase();
-                  if (a.includes('cadastr') || a.includes('adicion') || a.includes('inseri') || a.includes('restaur')) return { bg: '#ecfdf5', text: '#059669', border: 'rgba(16,185,129,0.25)' };
-                  if (a.includes('exclu') || a.includes('apag') || a.includes('remov')) return { bg: '#fef2f2', text: '#dc2626', border: 'rgba(239,68,68,0.25)' };
-                  if (a.includes('realizou login')) return { bg: 'rgba(255, 97, 1, 0.10)', text: 'var(--power-orange)', border: 'rgba(124,58,237,0.2)' };
-                  return { bg: 'rgba(255, 97, 1, 0.10)', text: 'var(--power-orange)', border: 'rgba(37,99,235,0.2)' };
-                };
-                const auditTimeZone = 'America/Porto_Velho';
-                const parseAuditDate = (iso: string) => {
-                  const date = new Date(iso);
-                  return Number.isNaN(date.getTime()) ? null : date;
-                };
-                const dayKey = (date: Date) => {
-                  const parts = new Intl.DateTimeFormat('pt-BR', {
-                    timeZone: auditTimeZone,
-                    year: 'numeric', month: '2-digit', day: '2-digit'
-                  }).formatToParts(date);
-                  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-                  return `${values.year}-${values.month}-${values.day}`;
-                };
-                const formatTs = (iso: string) => {
-                  const date = parseAuditDate(iso);
-                  return date
-                    ? date.toLocaleTimeString('pt-BR', { timeZone: auditTimeZone, hour: '2-digit', minute: '2-digit' })
-                    : 'Horário indisponível';
-                };
-                const getDayLabel = (iso: string) => {
-                  const date = parseAuditDate(iso);
-                  if (!date) return 'Data não informada';
-                  const today = new Date();
-                  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
-                  const beforeYesterday = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
-                  const key = dayKey(date);
-                  if (key === dayKey(today)) return 'Hoje';
-                  if (key === dayKey(yesterday)) return 'Ontem';
-                  if (key === dayKey(beforeYesterday)) return 'Anteontem';
-                  return date.toLocaleDateString('pt-BR', {
-                    timeZone: auditTimeZone,
-                    weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric'
-                  });
-                };
-                // Correção v6.9.5: o campo real é timestamp (não "timEstamp").
-                const sorted = [...visibleAuditLogs].sort((a: any, b: any) => {
-                  const timeA = parseAuditDate(a.timestamp)?.getTime() || 0;
-                  const timeB = parseAuditDate(b.timestamp)?.getTime() || 0;
-                  return timeB - timeA;
-                });
-                const groups: { key: string; label: string; items: any[] }[] = [];
-                sorted.forEach((l: any) => {
-                  const parsed = parseAuditDate(l.timestamp);
-                  const key = parsed ? dayKey(parsed) : 'unknown';
-                  const label = getDayLabel(l.timestamp);
-                  const g = groups.find(x => x.key === key);
-                  if (g) g.items.push(l);
-                  else groups.push({ key, label, items: [l] });
-                });
-                return (
-                  <>
-                    {groups.map(group => (
-                      <div key={group.key} className="mb-3">
-                        <div className="flex items-center gap-2 mb-2">
-                          <span className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0" style={{ color: 'var(--power-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', background: 'rgba(15, 23, 42, 0.5)' }}>
-                            {group.label}
-                          </span>
-                          <div className="flex-1 h-px bg-border" />
-                        </div>
-                        <div className="flex flex-col gap-1.5">
-                          {group.items.map((l: any) => {
-                            const c = getActionColor(l.action);
-                            return (
-                              <div key={l.id} className="flex justify-between items-start gap-3 p-3 rounded-lg border" style={{ background: c.bg, color: c.text, borderColor: c.border }}>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-bold m-0 leading-snug">{l.action}</p>
-                                  {l.details && l.details !== l.action && (
-                                    <p className="text-xs opacity-75 mt-0.5 italic leading-snug">{l.details}</p>
-                                  )}
-                                  <p className="text-xs opacity-75 mt-1 font-medium"> por <strong>{l.recordedByName || 'Usuário'}</strong>{(() => { const role = l.recordedByRole || db.people.find((p: any) => p.id === l.recordedBy)?.role; return role ? ` • ${role}` : ''; })()} </p>
-                                </div>
-                                <div className="text-xs opacity-80 font-semibold whitespace-nowrap flex-shrink-0 px-1.5 py-0.5 rounded-md" style={{ background: 'rgba(255,255,255,0.6)' }}>
-                                  {formatTs(l.timestamp)}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                    {!showFullAudit ? (
-                      <button onClick={() => setShowFullAudit(true)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', width: '100%', marginTop: '0.5rem', padding: '0.65rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--power-orange)', background: 'rgba(37,99,235,0.06)', border: '1px solid rgba(37,99,235,0.2)', borderRadius: '10px', cursor: 'pointer' }}>
-                        <ChevronDown size={14} /> Ver auditoria completa
-                      </button>
-                    ) : (db.activityLogCount ?? combinedLogs.length) > combinedLogs.length ? (
-                      <button onClick={loadMoreLogs} disabled={loadingLogs} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', width: '100%', marginTop: '0.5rem', padding: '0.55rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--power-orange)', background: 'rgba(37,99,235,0.06)', border: '1px solid rgba(37,99,235,0.2)', borderRadius: '10px', cursor: loadingLogs ? 'wait' : 'pointer' }}>
-                        <ChevronDown size={14} /> {loadingLogs ? 'Carregando...' : 'Carregar mais registros'}
-                      </button>
-                    ) : null}
-                  </>
-                );
-              })()}
-            </div>
-          </div>
-        )}
+        {/* Auditoria: somente perfis administrativos, apresentação de leitura. */}
+        {isAdmin && <AuditPresentation key={session.code+':'+session.role} logs={combinedLogs} reportedTotal={db.activityLogCount} demoMode={demoMode} loading={loadingLogs} loadError={auditLoadError} onLoadMore={loadMoreLogs}/>}
       </div>
 
       <div style={{ marginTop: '3rem', borderTop: '1px dashed var(--border-color)', paddingTop: '2rem', marginBottom: '2rem' }}>
