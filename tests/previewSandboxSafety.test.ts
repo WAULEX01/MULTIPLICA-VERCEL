@@ -418,3 +418,30 @@ describe('8.5 browser recovery demonstration',()=>{
   expect(panel).toContain('if(result.status===\'error\'&&persist)setUncertain(true)');
  });
 });
+
+
+describe('8.5 dashboard compact cards',()=>{
+ it('keeps recent people collapsed by default, expands in small batches and resets on profile change',()=>{
+  const dashboard=source('src/views/DashboardView.tsx');
+  expect(dashboard).toContain('const [recentPeopleLimit, setRecentPeopleLimit] = useState(0)');
+  expect(dashboard).toContain('recentPeople.slice(0, recentPeopleLimit)');
+  expect(dashboard).toContain('hidden={recentPeopleLimit === 0}');
+  expect(dashboard).toContain('setRecentPeopleLimit(n => n > 0 ? 0 : 5)');
+  expect(dashboard).toContain('setRecentPeopleLimit(n => n + 10)');
+  expect(dashboard).toContain('[session.role, session.department, session.personId]');
+  expect(dashboard).toContain('isAdmin || (!!recentPeopleDepartmentFilter && personInDepartment(p, recentPeopleDepartmentFilter))');
+  expect(dashboard).not.toContain('Guerreiro(a) do Reino! ð');
+ });
+ it('distinguishes unregistered weeks from zero participation and avoids fixed chart height',()=>{
+  const dashboard=source('src/views/DashboardView.tsx');
+  const section=dashboard.split('aria-labelledby="mp85-week-title"')[1].split('Gráfico de Presença semanal')[0];
+  expect(dashboard).toContain('hasRecords: records.length > 0');
+  expect(section).toContain('Sem registro');
+  expect(section).toContain('Semana em andamento');
+  expect(section).toContain('aria-valuenow={w.pct}');
+  expect(section).not.toContain('420px');
+  const css=source('src/styles/preview-sandbox-v85.css');
+  expect(css).toContain('.mp85-recent-list[hidden]{display:none!important}');
+  expect(css).toContain('.mp85-week-track>span{display:block;height:100%!important');
+ });
+});
