@@ -345,3 +345,35 @@ describe('8.5 local integration laboratory',()=>{
   expect(code).not.toContain('pm_sync_queue');
  });
 });
+
+
+describe('8.5 future homologation guard',()=>{
+ it('requires explicit enablement and matching new project and preview origin',async()=>{
+  const {validateHomologationConfig}=await import('../src/preview/PreviewHomologationGuard');
+  const origin='https://ieadjota-multiplicaplus-preview.vercel.app';
+  const ref='abcdefghijklmnopqrst';
+  const cfg={enabled:true,expectedProjectRef:ref,supabaseUrl:'https://'+ref+'.supabase.co',expectedPreviewOrigin:origin,currentOrigin:origin};
+  expect(validateHomologationConfig(cfg).ok).toBe(true);
+  expect(validateHomologationConfig({...cfg,enabled:false}).ok).toBe(false);
+  expect(validateHomologationConfig({...cfg,currentOrigin:'https://multiplicaplus.com.br',expectedPreviewOrigin:'https://multiplicaplus.com.br'}).ok).toBe(false);
+  expect(validateHomologationConfig({...cfg,currentOrigin:'https://ieadjota-multiplicaplus-other.vercel.app'}).ok).toBe(false);
+  expect(validateHomologationConfig({...cfg,supabaseUrl:'https://'+ref+'.supabase.co.evil.test'}).ok).toBe(false);
+  expect(validateHomologationConfig({...cfg,supabaseUrl:'https://'+ref+'.supabase.co/rest/v1'}).ok).toBe(false);
+  for(const existing of ['qaaijdopbuhcfsuvtaew','nknntdcdhofkimzfkmbf','wcyipjruotfgqowqqvhv']){
+   expect(validateHomologationConfig({...cfg,expectedProjectRef:existing,supabaseUrl:'https://'+existing+'.supabase.co'}).ok).toBe(false);
+  }
+ });
+ it('draft SQL enables RLS on all proposed tables, denies direct client writes and remains unapplied',()=>{
+  const sql=source('docs/homologacao-v85/schema-proposta.sql');
+  const tables=[...sql.matchAll(/create table mp85_lab\.(\w+)/g)].map(m=>m[1]);
+  expect(tables.length).toBe(8);
+  for(const table of tables)expect(sql).toContain('alter table mp85_lab.'+table+' enable row level security;');
+  expect(sql).toContain("current_setting('mp85.confirm_new_lab', true)");
+  expect(sql).toContain("table_schema = 'public'");
+  expect(sql).not.toMatch(/grant\s+(?:insert|update|delete|all)\b/i);
+  expect(sql).toContain('create policy diagnostics_pastor_only');
+  expect(sql).not.toMatch(/create\s+(?:or replace\s+)?function/i);
+  expect(source('src/main.tsx')).toContain('<PreviewDemoApp />');
+  expect(source('src/services/supabase.ts')).toContain('PREVIEW_DEMO_NETWORK_DISABLED');
+ });
+});
