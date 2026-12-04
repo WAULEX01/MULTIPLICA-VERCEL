@@ -464,9 +464,24 @@ describe('8.5 welcome contact',()=>{
   expect(message).toContain('Congregação JK');
   expect(welcomeWhatsApp('+55 (69) 99999-0000','João de Exemplo')).toBe('https://wa.me/5569999990000?text='+encodeURIComponent(message));
  });
+ it('uses only first name and the registered gender, with neutral fallback',async()=>{
+  const {welcomeMessage,welcomeWhatsApp}=await import('../src/utils/welcomeContact');
+  const male=welcomeMessage('  João   da Silva  ','M');
+  const female=welcomeMessage('Maria de Souza','F');
+  expect(male).toContain('A paz do Senhor, João!');
+  expect(male).toContain('Seja muito bem-vindo!');
+  expect(male).not.toContain('da Silva');
+  expect(female).toContain('A paz do Senhor, Maria!');
+  expect(female).toContain('Seja muito bem-vinda!');
+  expect(female).not.toContain('de Souza');
+  expect(welcomeMessage('Alex de Exemplo','U')).toContain('Receba as nossas boas-vindas!');
+  expect(welcomeMessage('Alex de Exemplo')).toContain('Receba as nossas boas-vindas!');
+  expect(welcomeMessage('')).toMatch(/^A paz do Senhor!/);
+  expect(welcomeWhatsApp('(69) 99999-0000','Maria de Souza','F')).toBe('https://wa.me/5569999990000?text='+encodeURIComponent(female));
+ });
  it('keeps welcome contact local and simulated in the 8.5 preview',()=>{
   const dashboard=source('src/views/DashboardView.tsx');
-  expect(dashboard).toContain('!demoMode ? welcomeWhatsApp(person.phone, person.name) : null');
+  expect(dashboard).toContain('!demoMode ? welcomeWhatsApp(person.phone, person.name, person.gender) : null');
   expect(dashboard).toContain('demoMode && welcomePreviewId === person.id');
   expect(dashboard).toContain('Nenhuma mensagem será enviada nesta versão de teste.');
   expect(dashboard).toContain('rel="noopener noreferrer"');
