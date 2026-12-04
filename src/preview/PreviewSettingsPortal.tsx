@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { DemoDeviceAudit } from './PreviewDepartmentFollowup';
 import { DEMO_SIZES, type DemoSize } from './PreviewLoadScenario';
+import type { DemoMeasurement } from './PreviewBenchmark';
 
 type Tab='overview'|'visual'|'security'|'examples';
 export type DemoAppearance='light'|'dark';
@@ -34,6 +35,20 @@ export function PreviewSettingsPortal({db,session,appearance,density,demoSize,on
   const [showDeviceAudit,setShowDeviceAudit]=useState(false);
   const [confirmReset,setConfirmReset]=useState(false);
   const [resetDone,setResetDone]=useState(false);
+  const [measurement,setMeasurement]=useState<{source:AppDatabase;results:DemoMeasurement[]}|null>(null);
+  const [measuring,setMeasuring]=useState(false);
+  const [measureError,setMeasureError]=useState('');
+  const measure=async()=>{
+    if(measuring||!['Pastor','Pastor Admin'].includes(session.role))return;
+    setMeasuring(true);setMeasureError('');setMeasurement(null);
+    try{
+      const {measureDemoProcessing}=await import('./PreviewBenchmark');
+      const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Porto_Velho',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const today=['year','month','day'].map(k=>parts.find(p=>p.type===k)?.value).join('-');
+      setMeasurement({source:db,results:measureDemoProcessing(db,today)});
+    }catch{setMeasureError('Não foi possível medir o processamento nesta sessão.');}
+    finally{setMeasuring(false);}
+  };
   const role= session.role==='Pastor'?'Pastor local':session.role;
   const limited=session.role==='Líder'||session.role==='Multiplicador'||session.role==='Membro';
   const counts={people:db.people.filter(p=>!p.deleted).length,calls:db.attendances.filter(a=>!a.deleted).length,depts:db.departments.filter(d=>!d.deleted).length};
@@ -120,7 +135,7 @@ export function PreviewSettingsPortal({db,session,appearance,density,demoSize,on
             <div><small>Departamentos</small><strong>{counts.depts}</strong></div>
             <div><small>Chamadas</small><strong>{counts.calls}</strong></div>
           </div>
-          {(session.role==='Pastor'||session.role==='Pastor Admin')&&<fieldset className="mp85-comp-choice"><legend>Laboratório de desempenho</legend><p>Carregue uma amostra totalmente fictícia para testar a fluidez das telas. A troca descarta apenas as edições desta sessão demonstrativa.</p><div className="mp85-comp-options">{DEMO_SIZES.map(size=><button key={size} type="button" aria-pressed={demoSize===size} className={demoSize===size?'selected':''} onClick={()=>{if(window.confirm('Carregar '+size+' cadastros fictícios e descartar as alterações de teste?')){onLoadScenario(size);setConfirmReset(false);setResetDone(false);}}}><Database size={21}/><strong>{size} pessoas</strong><small>{size===24?'Amostra básica':size===600?'Carga típica':'Carga ampliada'}</small></button>)}</div><small>Não usa o banco nem o armazenamento oficial. A medida de velocidade depende do aparelho.</small></fieldset>}
+          {(session.role==='Pastor'||session.role==='Pastor Admin')&&<fieldset className="mp85-comp-choice"><legend>Laboratório de desempenho</legend><p>Carregue uma amostra totalmente fictícia para testar a fluidez das telas. A troca descarta apenas as edições desta sessão demonstrativa.</p><div className="mp85-comp-options">{DEMO_SIZES.map(size=><button key={size} type="button" aria-pressed={demoSize===size} className={demoSize===size?'selected':''} onClick={()=>{if(window.confirm('Carregar '+size+' cadastros fictícios e descartar as alterações de teste?')){onLoadScenario(size);setConfirmReset(false);setResetDone(false);}}}><Database size={21}/><strong>{size} pessoas</strong><small>{size===24?'Amostra básica':size===600?'Carga típica':'Carga ampliada'}</small></button>)}</div><small>Não usa o banco nem o armazenamento oficial. A medida de velocidade depende do aparelho.</small><div className="mp85-comp-actions"><button className="mp85-comp-button primary" type="button" disabled={measuring} onClick={measure}>{measuring?'Medindo…':'Medir processamento neste aparelho'}</button></div>{measureError&&<p role="status">{measureError}</p>}{measurement?.source===db&&<div className="mp85-comp-surface" role="status"><h3>Resultados locais · {db.people.length} registros</h3>{measurement.results.map(r=><p key={r.label}><strong>{r.label}</strong> — {r.ms.toFixed(1)} ms</p>)}<small>Tempo de cálculo JavaScript de uma execução. Não mede renderização, abertura da tela, rede ou sincronização. Repita a medição para comparar.</small></div>}</fieldset>}
           {!confirmReset?<button type="button" className="mp85-comp-button subtle" onClick={()=>{setConfirmReset(true);setResetDone(false);}}><RefreshCcw size={17}/> Restaurar dados fictícios</button>:
           <div className="mp85-comp-reset-confirm" role="group" aria-label="Confirmar restauração"><strong>Deseja descartar as alterações desta demonstração?</strong><p>Os exemplos serão recriados. Nenhuma informação da versão 8.4 será alterada.</p><div className="mp85-comp-actions"><button className="mp85-comp-button primary" type="button" onClick={handleReset}>Sim, restaurar exemplos</button><button type="button" className="mp85-comp-button subtle" onClick={()=>setConfirmReset(false)}>Cancelar</button></div></div>}
           {resetDone&&<p className="mp85-comp-feedback" role="status"><CheckCircle2 size={17}/> Exemplos restaurados nesta sessão.</p>}
