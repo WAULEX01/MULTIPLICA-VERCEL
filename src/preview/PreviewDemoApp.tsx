@@ -8,6 +8,7 @@ import { PreviewMissionsPortal } from './PreviewMissionsPortal';
 import { PreviewTutorialPortal } from './PreviewTutorialPortal';
 import { DemoDeviceAudit, DemoCallOverview, DemoDepartmentRanking, canReviewCalls, type DemoFollowup } from './PreviewDepartmentFollowup';
 import { DemoCareReport } from './PreviewCareReport';
+import type { DemoResponsibilities } from './PreviewResponsibilities';
 import { DemoAdminCenter, DemoCareCenter, DemoSimpleRadar } from './PreviewAdminCare';
 import { PortalHome, PORTAL_GROUPS } from './PreviewEbdPortal';
 import { PreviewDepartmentsPortal } from './PreviewDepartmentsPortal';
@@ -148,6 +149,7 @@ export default function PreviewDemoApp() {
   const [db,setDb]=useState<AppDatabase>(createPreviewDemoDatabase);
   const [profile,setProfile]=useState<'pastor'|'secretaria'|'lider'|'secretario-dep'>('pastor');
   const [followups,setFollowups]=useState<DemoFollowup[]>([]);
+  const [responsibilities,setResponsibilities]=useState<DemoResponsibilities>({});
   const [advancedRadar,setAdvancedRadar]=useState(false);
   const demoSession=profile==='lider'?DEMO_LEADER:profile==='secretaria'?DEMO_SECRETARY:profile==='secretario-dep'?DEMO_DEPT_SECRETARY:DEMO_PASTOR;
   const visibleMenu=MENU.filter(item=>{
@@ -198,12 +200,12 @@ export default function PreviewDemoApp() {
       case 'aniversariantes':return <PreviewBirthdaysPortal db={db} session={demoSession}/>;
       case 'missoes-especiais':return <PreviewMissionsPortal db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
       case 'tutorial':return <PreviewTutorialPortal session={demoSession} onNavigate={navigate}/>;
-      case 'administracao':return <DemoAdminCenter key={profile} db={db} session={demoSession} onNavigate={navigate}/>;
+      case 'administracao':return <DemoAdminCenter key={profile} db={db} session={demoSession} onNavigate={navigate} responsibilities={responsibilities} onResponsibilities={setResponsibilities}/>;
       case 'central-cuidados':return <DemoCareCenter db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'} onReport={()=>navigate('relatorio-cuidado')} onRadar={()=>navigate('radar')}/>;
-      case 'controle-chamadas':return <DemoCallOverview db={db} session={demoSession} followups={followups} onFollowup={entry=>setFollowups(previous=>[entry,...previous])}/>;
+      case 'controle-chamadas':return <DemoCallOverview db={db} session={demoSession} responsibilities={responsibilities} followups={followups} onFollowup={entry=>setFollowups(previous=>[entry,...previous])}/>;
       case 'ranking-departamentos':return <DemoDepartmentRanking db={db} session={demoSession}/>;
       case 'relatorio-cuidado':return <DemoCareReport db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'}/>;
-      case 'configuracoes':return <PreviewSettingsPortal db={db} session={demoSession} appearance={appearance} density={density} onAppearance={setAppearance} onDensity={setDensity} onReset={()=>{setDb(createPreviewDemoDatabase());setFollowups([]);notify('Somente exemplos fictícios foram restaurados.');}} onNavigate={navigate}/>;
+      case 'configuracoes':return <PreviewSettingsPortal db={db} session={demoSession} appearance={appearance} density={density} onAppearance={setAppearance} onDensity={setDensity} onReset={()=>{setDb(createPreviewDemoDatabase());setFollowups([]);setResponsibilities({});notify('Somente exemplos fictícios foram restaurados.');}} onNavigate={navigate}/>;
     }
   };
   const mobileIds:ViewName[]=profile==='secretario-dep'?['inicio','central-cuidados','radar']:['inicio','presenca','central-cuidados','membros'];
@@ -225,7 +227,7 @@ export default function PreviewDemoApp() {
           <strong>VERSÃO 8.5 • DEMONSTRAÇÃO ISOLADA</strong>
           <span>Dados 100% fictícios · sem conexão com o banco oficial</span>
         </div>
-        <button type="button" title="Restaurar exemplos" aria-label="Restaurar exemplos fictícios" onClick={()=>{if(!window.confirm('Restaurar os exemplos e descartar as alterações desta demonstração?'))return;setDb(createPreviewDemoDatabase());setFollowups([]);notify('Dados fictícios restaurados.');}}>
+        <button type="button" title="Restaurar exemplos" aria-label="Restaurar exemplos fictícios" onClick={()=>{if(!window.confirm('Restaurar os exemplos e descartar as alterações desta demonstração?'))return;setDb(createPreviewDemoDatabase());setFollowups([]);setResponsibilities({});notify('Dados fictícios restaurados.');}}>
           <RefreshCw size={17} aria-hidden="true"/><span className="mp85-reset-label">Restaurar exemplos</span>
         </button>
       </header>
