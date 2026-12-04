@@ -7,11 +7,13 @@ export function welcomeContact(phone?:string){
  const display='('+local.slice(0,2)+') '+local.slice(2,-4)+'-'+local.slice(-4);
  return {number,display};
 }
-export function welcomeMessage(name:string){
+export type WelcomeGender='M'|'F'|'U';
+export function welcomeMessage(name:string,gender?:WelcomeGender){
  const firstName=name.trim().split(/\s+/)[0];
- return `A paz do Senhor${firstName?', '+firstName:''}! Que alegria ter você conosco na IEAD-JOTA, Congregação JK. Seja muito bem-vindo(a)! Que Deus abençoe sua vida e sua família. Conte com nossa igreja!`;
+ const welcome=gender==='M'?'Seja muito bem-vindo!':gender==='F'?'Seja muito bem-vinda!':'Receba as nossas boas-vindas!';
+ return `A paz do Senhor${firstName?', '+firstName:''}! Que alegria ter você conosco na IEAD-JOTA, Congregação JK. ${welcome} Que Deus abençoe sua vida e sua família. Conte com nossa igreja!`;
 }
-export function welcomeWhatsApp(phone:string|undefined,name:string){
+export function welcomeWhatsApp(phone:string|undefined,name:string,gender?:WelcomeGender){
  const contact=welcomeContact(phone);
- return contact?'https://wa.me/'+contact.number+'?text='+encodeURIComponent(welcomeMessage(name)):null;
+ return contact?'https://wa.me/'+contact.number+'?text='+encodeURIComponent(welcomeMessage(name,gender)):null;
 }
