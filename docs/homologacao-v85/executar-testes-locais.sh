@@ -39,5 +39,5 @@ do $$ begin
  if (select version from mp85_lab.calls where id='30000000-0000-0000-0000-000000000002')<>3 then raise exception 'Concorrência: versão incorreta'; end if;
 end $$;
 SQL
-MP85_FRESH_CONTAINER="$container" node --test teste-api-local.mjs teste-fila-local.mjs
+MP85_FRESH_CONTAINER="$container" node --test teste-api-local.mjs teste-fila-local.mjs teste-recuperacao-local.mjs
 echo 'OK: matriz RLS, transações, concorrência PostgreSQL e API HTTP local. Nenhum banco remoto foi usado.'
