@@ -205,3 +205,32 @@
 :root[data-theme=dark] .mp85-call-progress,:root[data-theme=dark] .mp85-call-service-note{background:#30233d;border-color:#62476d;color:#eee0f8}
 :root[data-theme=dark] .mp85-call-progress strong,:root[data-theme=dark] .mp85-call-search label{color:#e8d2f4}
 :root[data-theme=dark] .mp85-call-progress small,:root[data-theme=dark] .mp85-call-search small{color:#cdbdd8}
+
+
+/* Administration: EBD hierarchy, compact tabs and comparative bars. */
+.mp85-admin{display:grid;gap:10px;min-width:0}
+.mp85-admin-head{background:linear-gradient(135deg,#fff,#f6edf9)!important;border:1px solid #e6d6ed!important;border-radius:20px!important}
+.mp85-admin-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0;min-width:0}
+.mp85-admin-tabs .btn{flex:0 1 auto;min-height:42px;font-size:.79rem;border-radius:11px!important}
+.mp85-admin-chart{display:grid;gap:12px;background:#faf6fd;border:1px solid #e7d9ee;border-radius:16px;padding:15px;margin:12px 0 18px;min-width:0}
+.mp85-admin-chart-row{display:grid;gap:5px;min-width:0}
+.mp85-admin-chart-row>strong{font-size:.8rem;overflow-wrap:anywhere}
+.mp85-admin-bar{display:grid;grid-template-columns:minmax(0,1fr) 42px;position:relative;align-items:center;height:20px;background:#ede4f2;border-radius:5px;overflow:hidden;min-width:0}
+.mp85-admin-bar>span{height:100%;background:#8a499f;max-width:100%;border-radius:5px}
+.mp85-admin-bar.previous>span{background:#9b8ca5}
+.mp85-admin-bar>b{text-align:right;font-size:.7rem;padding-right:5px;color:#51375c}
+.mp85-admin-week{padding:12px;background:#f8f3fb;border-radius:12px;margin:10px 0}
+.mp85-admin-week label{display:grid;gap:5px;max-width:280px}
+.mp85-admin-week input{min-height:42px;width:100%;box-sizing:border-box}
+.mp85-integrity-list{display:grid;gap:8px;margin:15px 0}
+.mp85-integrity-list article{border:1px solid #e6d8ee;border-radius:13px;overflow:hidden}
+.mp85-integrity-list article>button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;background:#faf6fd;color:#482d57;border:0;padding:13px;text-align:left;min-height:54px;cursor:pointer}
+.mp85-integrity-list article>button>span{display:grid;gap:5px;min-width:0}
+.mp85-integrity-list article>button small{font-size:.72rem;line-height:1.4;color:#786784}
+.mp85-integrity-list article>button>b{flex:0 0 auto;font-size:1.25rem;color:#713181}
+.mp85-integrity-detail{padding:10px 13px;overflow-wrap:anywhere}
+.mp85-integrity-detail p{padding:6px 0;border-bottom:1px solid #e9e0ed}
+@media(max-width:600px){.mp85-admin-tabs .btn{flex:1 1 40%;min-width:0}.mp85-admin-chart{padding:11px}.mp85-admin-week label{max-width:100%}.mp85-admin textarea{font-size:.83rem}}
+:root[data-theme=dark] .mp85-admin-head,:root[data-theme=dark] .mp85-admin-chart,:root[data-theme=dark] .mp85-admin-week,:root[data-theme=dark] .mp85-integrity-list article>button{background:#30233d!important;color:#f0e4f6;border-color:#62476d!important}
+:root[data-theme=dark] .mp85-integrity-list article>button small{color:#d3c0de}
+:root[data-theme=dark] .mp85-integrity-list article>button>b{color:#e8c5f8}
