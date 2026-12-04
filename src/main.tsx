@@ -13,6 +13,7 @@ import './styles/ebd-phase3-radar-reports-v85.css'
 import PreviewDemoApp from './preview/PreviewDemoApp.tsx'
 import './styles/preview-sandbox-v85.css'
 import './styles/preview-departments-v85.css'
+import './styles/preview-complementary-v85.css'
 
 // Preview is stateless: never read shared app preferences or session storage.
 document.documentElement.removeAttribute('data-theme');
