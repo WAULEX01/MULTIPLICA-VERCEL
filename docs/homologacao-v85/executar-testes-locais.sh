@@ -2,6 +2,7 @@
 # Executa SOMENTE PostgreSQL descartável, sem portas publicadas e sem credenciais externas.
 set -euo pipefail
 cd "$(dirname "$0")"
+command -v node >/dev/null || { echo 'Node.js 22 local necessário.' >&2; exit 1; }
 command -v docker >/dev/null || { echo 'Docker local necessário.' >&2; exit 1; }
 docker info >/dev/null 2>&1 || { echo 'Inicie o Docker local.' >&2; exit 1; }
 name="mp85-local-test-$(date +%s)-$$"
@@ -38,4 +39,5 @@ do $$ begin
  if (select version from mp85_lab.calls where id='30000000-0000-0000-0000-000000000002')<>3 then raise exception 'Concorrência: versão incorreta'; end if;
 end $$;
 SQL
-echo 'OK: matriz RLS, transações, reenvio e concorrência PostgreSQL local. Nenhum banco remoto foi usado.'
+MP85_FRESH_CONTAINER="$container" node --test teste-api-local.mjs
+echo 'OK: matriz RLS, transações, concorrência PostgreSQL e API HTTP local. Nenhum banco remoto foi usado.'
