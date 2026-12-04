@@ -524,3 +524,19 @@ describe('8.5 professional audit presentation',()=>{
   expect(component).toContain('Consulta somente leitura.');
  });
 });
+
+
+describe('8.5 attendance period selector',()=>{
+ it('preserves all four periods and displays accessible selected state with equal-width controls',()=>{
+  const dashboard=source('src/views/DashboardView.tsx');
+  const css=source('src/styles/preview-sandbox-v85.css');
+  const block=dashboard.split('className="mp85-attendance-period"')[1].split('className="flex-1 relative"')[0];
+  expect(block).toContain('[1, 2, 3, 4].map');
+  expect(block).toContain('aria-pressed={attendanceWeeks === n}');
+  expect(block).toContain('setAttendanceWeeks(n)');
+  expect(block).toContain('Últimos {attendanceWeeks * 7} dias');
+  expect(css).toContain('grid-template-columns:repeat(4,minmax(0,1fr))');
+  expect(css).toContain('.mp85-attendance-period-options button[aria-pressed=true]');
+  expect(dashboard).toContain('periodStart.setDate(periodStart.getDate() - (attendanceWeeks * 7 - 1))');
+ });
+});
