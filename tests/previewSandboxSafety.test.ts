@@ -259,3 +259,48 @@ describe('8.5 processing benchmark',()=>{
   expect(code).not.toMatch(/\b(?:localStorage|sessionStorage|indexedDB|fetch)\b/);
  });
 });
+
+
+describe('8.5 isolated synchronization laboratory',()=>{
+ it('keeps pending changes offline and after timeout, acknowledges only the confirmed operation and merges distinct additions',async()=>{
+  const {createDemoSyncState,stepDemoSync}=await import('../src/preview/PreviewSyncModel');
+  const initial=createDemoSyncState(),before=JSON.stringify(initial);
+  let state=stepDemoSync(initial,'offline');
+  state=stepDemoSync(state,'ack');
+  expect(state.queue.length).toBe(2);expect(state.version).toBe(1);
+  state=stepDemoSync(state,'online');state=stepDemoSync(state,'timeout');
+  expect(state.queue.length).toBe(2);
+  state=stepDemoSync(state,'ack-lost');
+  expect(state.present).toEqual(['demo-a','demo-b']);expect(state.queue.length).toBe(2);
+  state=stepDemoSync(state,'ack');
+  expect(state.queue.length).toBe(1);expect(state.version).toBe(2);
+  state=stepDemoSync(state,'ack');
+  expect(state.queue.length).toBe(0);expect(state.present).toEqual(['demo-a','demo-b','demo-c']);
+  expect(state.acknowledged.length).toBe(2);expect(JSON.stringify(initial)).toBe(before);
+ });
+ it('does not revive deleted records or discard unresolved stale removals',async()=>{
+  const {createDemoSyncState,stepDemoSync}=await import('../src/preview/PreviewSyncModel');
+  const deleted=stepDemoSync(stepDemoSync(createDemoSyncState(),'remote-delete'),'ack');
+  expect(deleted.deleted).toBe(true);expect(deleted.queue.length).toBe(2);expect(deleted.conflicts).toEqual(['demo-op-a']);
+  const state=createDemoSyncState();
+  const stale={...state,version:2,queue:[{...state.queue[0],add:[],remove:['demo-a']}]};
+  const conflict=stepDemoSync(stale,'ack');
+  expect(conflict.present).toEqual(['demo-a']);expect(conflict.queue.length).toBe(1);expect(conflict.conflicts.length).toBe(1);
+ });
+ it('exports only departmental allowed fields, with unknown real queue and no credentials',async()=>{
+  const {buildDemoDeviceAudit}=await import('../src/preview/PreviewDeviceAuditModel');
+  const {createPreviewDemoDatabase}=await import('../src/preview/PreviewDemoApp');
+  const db=createPreviewDemoDatabase(),department=db.departments[0].name;
+  const sample={...db,people:db.people.map(p=>({...p,password:'secret-test',username:'credential-test'}))};
+  const session={role:'Líder' as const,department,code:'leader-demo',sessionToken:'token-test',name:'Demo'};
+  const before=JSON.stringify(sample);
+  const report=buildDemoDeviceAudit(sample,session)!;
+  expect(report.sources.memory.people.every(p=>p.department===department)).toBe(true);
+  expect(report.sources.memory.attendances.every(a=>a.department===department)).toBe(true);
+  expect(report.queue.pending).toBeNull();
+  expect(JSON.stringify(report)).not.toMatch(/secret-test|credential-test|token-test/);
+  expect(buildDemoDeviceAudit(sample,{...session,role:'Pastor'})).toBeNull();
+  expect(buildDemoDeviceAudit(sample,{...session,role:'Secretaria Geral'})).toBeNull();
+  expect(JSON.stringify(sample)).toBe(before);
+ });
+});
