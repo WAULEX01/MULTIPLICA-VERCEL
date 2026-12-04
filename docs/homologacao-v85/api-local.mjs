@@ -39,7 +39,7 @@ export function createLabServer({sessions,apply}) {
       const delta=validateDelta(await readBody(req));
       const result=await apply(actor,delta);
       if (!result || !['ack','conflict'].includes(result.status) || !Number.isSafeInteger(result.version) || result.version<1) throw fail(503,'Confirmação não disponível');
-      send(result.status==='ack'?200:409,{status:result.status,version:result.version,replayed:result.replayed===true});
+      send(result.status==='ack'?200:409,{status:result.status,operationId:delta.operationId,version:result.version,replayed:result.replayed===true});
     }catch(e){const status=[400,401,403,404,409,413,415,503].includes(e?.status)?e.status:503;send(status,{status:'error',message:status===503?'Confirmação não disponível; preserve a operação.':e.message});}
   });
 }
