@@ -187,3 +187,36 @@ describe('8.5 weekly executive, integrity and department responsibilities',()=>{
   expect(JSON.stringify(db)).toBe(before);
  });
 });
+
+
+describe('8.5 load laboratory and demonstrative access',()=>{
+ it('generates 600 and 1200 fictitious people without altering the base or importing personal data',async()=>{
+  const {createPreviewDemoDatabase}=await import('../src/preview/PreviewDemoApp');
+  const {expandDemoDatabase}=await import('../src/preview/PreviewLoadScenario');
+  const base=createPreviewDemoDatabase(),snapshot=JSON.stringify(base);
+  for(const size of [600,1200] as const){
+   const data=expandDemoDatabase(base,size);
+   expect(data.people.length).toBe(size);
+   expect(new Set(data.people.map(p=>p.id)).size).toBe(size);
+   expect(data.people.every(p=>p.id.startsWith('demo-')&&!p.phone&&!p.password)).toBe(true);
+   const byId=new Map(data.people.map(p=>[p.id,p]));
+   expect(data.attendances.every(a=>a.presentIds.every(id=>byId.get(id)?.department===a.department))).toBe(true);
+  }
+  expect(JSON.stringify(base)).toBe(snapshot);
+ });
+ it('restricts management routes and keeps care available to departmental profiles',async()=>{
+  const {canOpenDemoView}=await import('../src/preview/PreviewLoadScenario');
+  for(const route of ['administracao','controle-chamadas','ranking-departamentos']){
+   expect(canOpenDemoView('pastor',route)).toBe(true);
+   expect(canOpenDemoView('secretaria',route)).toBe(true);
+   expect(canOpenDemoView('lider',route)).toBe(false);
+   expect(canOpenDemoView('secretario-dep',route)).toBe(false);
+  }
+  expect(canOpenDemoView('secretario-dep','central-cuidados')).toBe(true);
+  expect(canOpenDemoView('secretario-dep','configuracoes')).toBe(false);
+  expect(canOpenDemoView('lider','configuracoes')).toBe(true);
+  const shell=source('src/preview/PreviewDemoApp.tsx');
+  expect(shell).toContain("if(profile!=='pastor')return;");
+  expect(shell).toContain('canOpenDemoView(profile,item.id)');
+ });
+});
