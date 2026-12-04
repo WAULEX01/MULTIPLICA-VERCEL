@@ -220,3 +220,25 @@ describe('8.5 load laboratory and demonstrative access',()=>{
   expect(shell).toContain('canOpenDemoView(profile,item.id)');
  });
 });
+
+
+describe('8.5 rendering optimization guardrails',()=>{
+ it('keeps attendance ordering independent from each presence toggle and search independent from presence updates',()=>{
+  const code=source('src/views/AttendanceView.tsx');
+  expect(code).toContain('const activeDeptPeople = useMemo');
+  expect(code).toContain('const sortedMembers = useMemo');
+  expect(code).toContain('[isAtalaias, currentGroupList, subgroupFiltered]');
+  expect(code).toContain('[activeList, searchKey]');
+  expect(code).toContain('[searchedList, attendanceFilter, presentSet]');
+  expect(code).toContain('const deptHistory = useMemo');
+  expect(code).toContain('saveAttendance(nextIds)');
+  expect(code).toContain('saveAttendance(presentIds, true)');
+ });
+ it('does not run the integrity scan on unrelated administrative tabs',()=>{
+  const code=source('src/preview/PreviewAdminCare.tsx');
+  expect(code).toContain("authorized&&tab==='integrity'?inspectDemoIntegrity(db):[]");
+  expect(code).toContain('[db,authorized,tab]');
+  expect(code).toContain('[db,month,asOf,authorized]');
+  expect(code).toContain('[db,weekDate,asOf]');
+ });
+});
