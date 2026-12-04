@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState, useMemo } from 'react';
 import { getLocalDateISO } from '../utils/localDate';
+import { welcomeContact, welcomeMessage, welcomeWhatsApp } from '../utils/welcomeContact';
 import type { AppDatabase, UserSession, Person } from '../services/db';
 import { getStats, getWeekKey, getMissionForMultiplicador, recordWeeklyMissionMessage, isYouthOrTeenDepartment, calculateConsecutiveAbsences, getPersonGender, isSameDepartment, personInDepartment, getSpecialMissionForMultiplicador, recordSpecialMissionMessage, canUserSelectDepartment, getUserAllowedDepartments, getDepartmentTheme, getPersonMother, compareByName } from '../services/db';
 import { Users, CheckCircle, AlertTriangle, TrendingUp, Calendar, AlertCircle, Plus, Gift, Cake, MessageSquare, BookOpen, Activity, Trophy, Award, Sparkles, Copy, Edit2, Send, Target, ChevronDown, ChevronUp } from 'lucide-react';
@@ -14,9 +15,10 @@ interface DashboardViewProps {
   onOpenQuickAdd: () => void;
   onUpdateDatabase?: (newDB: AppDatabase) => void;
   onChangeDepartment?: (department: string | undefined) => void;
+  demoMode?: boolean;
 }
 
-export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNavigate, onOpenQuickAdd, onUpdateDatabase, onChangeDepartment }) => {
+export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNavigate, onOpenQuickAdd, onUpdateDatabase, onChangeDepartment, demoMode = false }) => {
   const isMultiplicador = session.role === 'Multiplicador';
   const isAdmin = session.role === 'Pastor Admin' || session.role === 'Pastor' || session.role === 'Secretaria Geral';
   const isRestricted = session.role === 'Líder' || isMultiplicador;
@@ -28,7 +30,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [showFullAudit, setShowFullAudit] = useState(false);
   const [recentPeopleLimit, setRecentPeopleLimit] = useState(0);
-  useEffect(() => { setRecentPeopleLimit(0); }, [session.role, session.department, session.personId]);
+  const [welcomePreviewId, setWelcomePreviewId] = useState<string | null>(null);
+  useEffect(() => { setRecentPeopleLimit(0); setWelcomePreviewId(null); }, [session.role, session.department, session.personId]);
   const [attendanceWeeks, setAttendanceWeeks] = useState<number>(2); // F1: período do gráfico (1/2/3/4 semanas)
   const [chartsReady, setChartsReady] = useState(false);
 
@@ -687,18 +690,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
         {recentPeople.length > 0 ? (
           <>
             <button type="button" className="mp85-recent-toggle" aria-expanded={recentPeopleLimit > 0} aria-controls="recent-members-list"
-              onClick={() => setRecentPeopleLimit(n => n > 0 ? 0 : 5)}>
+              onClick={() => { setRecentPeopleLimit(n => n > 0 ? 0 : 5); setWelcomePreviewId(null); }}>
               <span>{recentPeopleLimit > 0 ? 'Recolher lista' : 'Ver últimos integrantes'}</span>
               {recentPeopleLimit > 0 ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
             </button>
             <ol id="recent-members-list" className="mp85-recent-list" aria-label="Integrantes cadastrados recentemente" hidden={recentPeopleLimit === 0}>
-              {visibleRecentPeople.map(person => (
-                <li key={person.id}>
-                  <span className="mp85-recent-avatar" aria-hidden="true">{person.name.trim().charAt(0).toUpperCase()}</span>
-                  <div className="mp85-recent-person"><strong>{person.name}</strong><span>{person.role} · {recentPeopleDepartmentFilter || person.department}</span></div>
-                  <time dateTime={person.createdAt || person.startDate}>{formatRegistrationDate(person.createdAt || person.startDate)}</time>
-                </li>
-              ))}
+              {visibleRecentPeople.map(person => {
+                const contact = welcomeContact(person.phone);
+                const href = !demoMode ? welcomeWhatsApp(person.phone, person.name) : null;
+                const contactable = person.status !== 'Arquivado' && person.status !== 'Inativo';
+                return (
+                  <li key={person.id}>
+                    <span className="mp85-recent-avatar" aria-hidden="true">{person.name.trim().charAt(0).toUpperCase()}</span>
+                    <div className="mp85-recent-person">
+                      <strong>{person.name}</strong><span>{person.role} · {recentPeopleDepartmentFilter || person.department}</span>
+                      <span className="mp85-recent-phone">{contact ? contact.display : 'Telefone não cadastrado ou inválido'}</span>
+                      <time dateTime={person.createdAt || person.startDate}>{formatRegistrationDate(person.createdAt || person.startDate)}</time>
+                    </div>
+                    <div className="mp85-recent-contact">
+                      {demoMode ? <button type="button" className="mp85-welcome-btn" aria-label={`Prévia de boas-vindas para ${person.name}`} aria-expanded={welcomePreviewId === person.id} onClick={() => setWelcomePreviewId(id => id === person.id ? null : person.id)}><MessageSquare size={16} aria-hidden="true" /><span>WhatsApp</span></button>
+                        : href && contactable ? <a className="mp85-welcome-btn" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Enviar boas-vindas por WhatsApp para ${person.name}`}><MessageSquare size={16} aria-hidden="true" /><span>WhatsApp</span></a>
+                        : <button type="button" className="mp85-welcome-btn" disabled title={contactable ? 'Telefone indisponível' : 'Cadastro inativo ou arquivado'}><MessageSquare size={16} aria-hidden="true" /><span>WhatsApp</span></button>}
+                    </div>
+                    {demoMode && welcomePreviewId === person.id && <div className="mp85-welcome-preview" role="status"><strong>Prévia da mensagem</strong><p>{welcomeMessage(person.name)}</p><small>Dados fictícios. Nenhuma mensagem será enviada nesta versão de teste.</small></div>}
+                  </li>
+                );
+              })}
             </ol>
             {recentPeopleLimit > 0 && recentPeopleLimit < recentPeople.length && (
               <button type="button" className="mp85-recent-more" onClick={() => setRecentPeopleLimit(n => n + 10)}>Ver mais integrantes <span>{visibleRecentPeople.length} de {recentPeople.length}</span></button>
