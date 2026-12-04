@@ -445,3 +445,31 @@ describe('8.5 dashboard compact cards',()=>{
   expect(css).toContain('.mp85-week-track>span{display:block;height:100%!important');
  });
 });
+
+
+describe('8.5 welcome contact',()=>{
+ it('normalizes Brazilian phone numbers and rejects absent or malformed contacts',async()=>{
+  const {welcomeContact,welcomeWhatsApp}=await import('../src/utils/welcomeContact');
+  expect(welcomeContact('(69) 99999-0000')).toEqual({number:'5569999990000',display:'(69) 99999-0000'});
+  expect(welcomeContact('+55 (69) 99999-0000')?.number).toBe('5569999990000');
+  expect(welcomeContact('69 3333-0000')?.number).toBe('556933330000');
+  expect(welcomeContact('')).toBeNull();
+  expect(welcomeContact('12345')).toBeNull();
+  expect(welcomeWhatsApp(undefined,'Pessoa Fictícia')).toBeNull();
+ });
+ it('creates a personalized encoded message without duplicate country code',async()=>{
+  const {welcomeMessage,welcomeWhatsApp}=await import('../src/utils/welcomeContact');
+  const message=welcomeMessage('João de Exemplo');
+  expect(message).toContain('A paz do Senhor, João!');
+  expect(message).toContain('Congregação JK');
+  expect(welcomeWhatsApp('+55 (69) 99999-0000','João de Exemplo')).toBe('https://wa.me/5569999990000?text='+encodeURIComponent(message));
+ });
+ it('keeps welcome contact local and simulated in the 8.5 preview',()=>{
+  const dashboard=source('src/views/DashboardView.tsx');
+  expect(dashboard).toContain('!demoMode ? welcomeWhatsApp(person.phone, person.name) : null');
+  expect(dashboard).toContain('demoMode && welcomePreviewId === person.id');
+  expect(dashboard).toContain('Nenhuma mensagem será enviada nesta versão de teste.');
+  expect(dashboard).toContain('rel="noopener noreferrer"');
+  expect(source('src/preview/PreviewDemoApp.tsx')).toContain('<DashboardView demoMode ');
+ });
+});
