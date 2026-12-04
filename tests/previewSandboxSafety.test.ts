@@ -556,12 +556,14 @@ describe('8.5 final mobile-first visual polish',()=>{
   expect(css).toContain('safe-area-inset-bottom');
   expect(css).not.toMatch(/@import|url\s*\(/);
  });
- it('keeps activation and leadership lists vertically aligned and uses responsive quick access cards',()=>{
+ it('keeps activation and leadership lists vertically aligned and removes obsolete quick access cards',()=>{
   const dashboard=source('src/views/DashboardView.tsx');
   expect(dashboard).toContain('mp85-dashboard-stats');
   expect(dashboard.match(/className="mp85-engagement-list"/g)).toHaveLength(2);
   expect(dashboard.match(/className="glass-card mp85-engagement-card"/g)).toHaveLength(2);
-  expect(dashboard).toContain('minmax(min(100%, 280px), 1fr)');
+  expect(dashboard).not.toContain('Acesso Rápido');
+  expect(dashboard).not.toContain('Card 1: Fazer Chamada');
+  expect(dashboard).not.toContain('Card 2: Cadastrar Membro');
   expect(dashboard).toContain('getLeaderScore(p)');
   expect(dashboard).toContain('activatedCount');
  });
