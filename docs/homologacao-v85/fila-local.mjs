@@ -1,5 +1,5 @@
 // Exclusive local test client. No production storage, URLs or authentication.
-import {mkdtemp,readFile,writeFile,rename,open,unlink} from 'node:fs/promises';
+import {mkdtemp,readFile,rename,open,unlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,dirname,basename} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -28,7 +28,7 @@ export async function openLabQueue(directory,identity){
  const dir=assertDirectory(directory),actor=validateActor(identity);
  const path=join(dir,actor+'.json'),lockPath=path+'.lock';
  const lock=await open(lockPath,'wx',0o600);
- let closed=false,items,chain=Promise.resolve();
+ let closed=false,failed=false,items,chain=Promise.resolve();
  try{
   try{items=validateQueue(JSON.parse(await readFile(path,'utf8')),actor);}
   catch(e){if(e.code!=='ENOENT')throw e;items=[];}
@@ -43,9 +43,9 @@ export async function openLabQueue(directory,identity){
    const parent=await open(dir,'r');
    try{await parent.sync();}finally{await parent.close();}
    items=next;
-  }catch(e){try{await unlink(temp);}catch{}throw e;}
+  }catch(e){failed=true;try{await unlink(temp);}catch{}throw e;}
  }
- function serial(fn){if(closed)return Promise.reject(Error('Fila fechada'));const result=chain.then(fn);chain=result.catch(()=>{});return result;}
+ function serial(fn){if(closed)return Promise.reject(Error('Fila fechada'));const result=chain.then(()=>{if(failed)throw Error('Persistência incerta: feche e reabra a fila antes de prosseguir');return fn();});chain=result.catch(()=>{});return result;}
  return {
   list:()=>serial(()=>structuredClone(items)),
   enqueue:delta=>serial(async()=>{
