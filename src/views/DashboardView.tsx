@@ -896,21 +896,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
                 </h3>
                 <p className="subtitle" style={{ margin: 0 }}>Total de presentes por data (todos os departamentos)</p>
               </div>
-              {/* F1: seletor de período */}
-              <div className="flex gap-1.5 items-center">
-                {[1, 2, 3, 4].map(n => (
-                  <button
-                    key={n}
-                    onClick={() => setAttendanceWeeks(n)}
-                    className="px-3 py-1.5 rounded-full text-xs font-bold transition-all"
-                    style={{
-                      color: attendanceWeeks === n ? "#fff" : "var(--power-muted)",
-                      background: attendanceWeeks === n ? "var(--power-orange)" : "rgba(255, 255, 255, 0.05)",
-                    }}
-                  >
-                    {n === 1 ? "Esta" : `${n} sem`}
-                  </button>
-                ))}
+              {/* Seletor de período: intervalos móveis de 7 a 28 dias. */}
+              <div className="mp85-attendance-period">
+                <div className="mp85-attendance-period-heading">
+                  <span>Período do gráfico</span>
+                  <span aria-live="polite">Últimos {attendanceWeeks * 7} dias</span>
+                </div>
+                <div className="mp85-attendance-period-options" role="group" aria-label="Período do gráfico de presenças">
+                  {[1, 2, 3, 4].map(n => (
+                    <button type="button" key={n} aria-pressed={attendanceWeeks === n} onClick={() => setAttendanceWeeks(n)}>
+                      <strong>{n}</strong><span>{n === 1 ? 'semana' : 'semanas'}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
             <div className="flex-1 relative">
