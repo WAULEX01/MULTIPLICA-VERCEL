@@ -377,3 +377,44 @@ describe('8.5 future homologation guard',()=>{
   expect(source('src/services/supabase.ts')).toContain('PREVIEW_DEMO_NETWORK_DISABLED');
  });
 });
+
+
+describe('8.5 browser recovery demonstration',()=>{
+ it('retries lost confirmation without applying the same operation twice',async()=>{
+  const {createDemoSyncState,stepDemoSync}=await import('../src/preview/PreviewSyncModel');
+  const {recoverDemoQueue}=await import('../src/preview/PreviewRecovery');
+  let state=createDemoSyncState();const waits:number[]=[];
+  const report=await recoverDemoQueue({initial:state,loseFirstAck:true,attempt:async event=>state=stepDemoSync(state,event),wait:async ms=>{waits.push(ms);}});
+  expect(report.status).toBe('complete');expect(report.attempts).toBe(3);expect(report.confirmed).toBe(2);
+  expect(waits).toEqual([1000]);expect(state.version).toBe(3);expect(state.present).toEqual(['demo-a','demo-b','demo-c']);
+ });
+ it('preserves all pending operations after four unsuccessful attempts',async()=>{
+  const {createDemoSyncState,stepDemoSync}=await import('../src/preview/PreviewSyncModel');
+  const {recoverDemoQueue}=await import('../src/preview/PreviewRecovery');
+  let state=stepDemoSync(createDemoSyncState(),'offline');const waits:number[]=[];
+  const report=await recoverDemoQueue({initial:state,attempt:async event=>state=stepDemoSync(state,event),wait:async ms=>{waits.push(ms);}});
+  expect(report.status).toBe('pending');expect(report.attempts).toBe(4);expect(report.remaining).toBe(2);
+  expect(waits).toEqual([1000,2000,4000]);expect(state.version).toBe(1);
+ });
+ it('stops on conflict, cancellation and failure without inventing confirmation',async()=>{
+  const {createDemoSyncState,stepDemoSync}=await import('../src/preview/PreviewSyncModel');
+  const {recoverDemoQueue}=await import('../src/preview/PreviewRecovery');
+  let state=stepDemoSync(createDemoSyncState(),'remote-delete');
+  const conflict=await recoverDemoQueue({initial:state,attempt:async e=>state=stepDemoSync(state,e),wait:async()=>{}});
+  expect(conflict.status).toBe('conflict');expect(conflict.attempts).toBe(1);expect(conflict.remaining).toBe(2);
+  state=stepDemoSync(createDemoSyncState(),'offline');let stopped=false;
+  const cancel=await recoverDemoQueue({initial:state,attempt:async e=>state=stepDemoSync(state,e),wait:async()=>{stopped=true;},cancelled:()=>stopped});
+  expect(cancel.status).toBe('cancelled');expect(cancel.attempts).toBe(1);
+  const error=await recoverDemoQueue({initial:state,attempt:async()=>{throw Error('storage');},wait:async()=>{}});
+  expect(error.status).toBe('error');expect(error.confirmed).toBe(0);
+ });
+ it('keeps browser recovery simulated and independent of production storage and APIs',()=>{
+  const code=source('src/preview/PreviewRecovery.ts');
+  expect(code).not.toMatch(/\b(?:fetch|localStorage|sessionStorage|indexedDB)\b/);
+  const panel=source('src/preview/PreviewSyncLab.tsx');
+  expect(panel).toContain('recoverDemoQueue({initial:current');
+  expect(panel).toContain("persist?replayLabEvents(await accessLab(event)):stepDemoSync(current,event)");
+  expect(panel).toContain("session.role==='Pastor'||session.role==='Pastor Admin'");
+  expect(panel).toContain('if(result.status===\'error\'&&persist)setUncertain(true)');
+ });
+});
