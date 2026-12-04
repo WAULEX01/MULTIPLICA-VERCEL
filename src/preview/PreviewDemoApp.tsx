@@ -1,6 +1,11 @@
 // Sandbox 8.5: sample people only. Never hydrate from localStorage/IndexedDB,
 // never call production login, and never persist edits or synchronize to Supabase.
 import { lazy, Suspense, useState } from 'react';
+import { PreviewSettingsPortal, type DemoAppearance, type DemoDensity } from './PreviewSettingsPortal';
+import { PreviewAgendaPortal } from './PreviewAgendaPortal';
+import { PreviewBirthdaysPortal } from './PreviewBirthdaysPortal';
+import { PreviewMissionsPortal } from './PreviewMissionsPortal';
+import { PreviewTutorialPortal } from './PreviewTutorialPortal';
 import { DemoDeviceAudit, DemoCallOverview, DemoDepartmentRanking, canReviewCalls, type DemoFollowup } from './PreviewDepartmentFollowup';
 import { DemoCareReport } from './PreviewCareReport';
 import { DemoAdminCenter, DemoCareCenter, DemoSimpleRadar } from './PreviewAdminCare';
@@ -18,11 +23,6 @@ const PeopleListView = lazy(() => import('../views/PeopleListView').then(m => ({
 const AttendanceView = lazy(() => import('../views/AttendanceView').then(m => ({default:m.AttendanceView})));
 const RadarView = lazy(() => import('../views/RadarView').then(m => ({default:m.RadarView})));
 const ReportsView = lazy(() => import('../views/ReportsView').then(m => ({default:m.ReportsView})));
-const AgendaView = lazy(() => import('../views/AgendaView').then(m => ({default:m.AgendaView})));
-const BirthdaysView = lazy(() => import('../views/BirthdaysView').then(m => ({default:m.BirthdaysView})));
-const SpecialMissionsView = lazy(() => import('../views/SpecialMissionsView').then(m => ({default:m.SpecialMissionsView})));
-const SettingsView = lazy(() => import('../views/SettingsView').then(m => ({default:m.SettingsView})));
-const TutorialView = lazy(() => import('../views/TutorialView').then(m => ({default:m.TutorialView})));
 
 const DEPARTMENTS = [
   'Integração / Discipulado (Geral IEAD-JK)',
@@ -107,7 +107,10 @@ export function createPreviewDemoDatabase():AppDatabase {
     activityLogs:[],
     activityLogCount:0,
     weeklyMissions:[],
-    specialMissions:[],
+    specialMissions:[
+      {id:'demo-mission-invite',title:'Convide uma vida para o culto',description:'Convite especial para fortalecer os vínculos e acolher visitantes.',department:'Geral',targetDepartment:'todos',createdBy:'demo-user',createdAt:daysFromToday(-3)+'T12:00:00Z',active:true,targetPerMultiplier:15,assignments:[]},
+      {id:'demo-mission-care',title:'Semana do cuidado',description:'Orientação de cuidado e acolhimento ao departamento de Jovens.',department:DEPARTMENTS[1],targetDepartment:DEPARTMENTS[1],createdBy:'demo-user',createdAt:daysFromToday(-12)+'T12:00:00Z',active:false,targetPerMultiplier:10,assignments:[]},
+    ],
     messageHistory:[],
     events:[
       {id:'demo-event-1',title:'Culto de demonstração',date:daysFromToday(3),description:'Programação fictícia para testar a tela Agenda.',createdBy:'demo-user'},
@@ -158,6 +161,8 @@ export default function PreviewDemoApp() {
   const [moreOpen,setMoreOpen]=useState(false);
   const [collapsed,setCollapsed]=useState(false);
   const [notice,setNotice]=useState('');
+  const [appearance,setAppearance]=useState<DemoAppearance>('light');
+  const [density,setDensity]=useState<DemoDensity>('comfortable');
 
   const notify = (message:string) => {
     setNotice(message);
@@ -189,21 +194,16 @@ export default function PreviewDemoApp() {
       case 'radar':return advancedRadar&&profile!=='secretario-dep'?<><button type="button" className="btn btn-secondary" onClick={()=>setAdvancedRadar(false)}>Voltar ao radar simples</button><RadarView db={db} session={demoSession} onUpdatePastoralLogs={pastoralLogs=>updateDb({...db,pastoralLogs})}/></>:<DemoSimpleRadar db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'} onReport={()=>navigate('relatorio-cuidado')} onAdvanced={()=>setAdvancedRadar(true)}/>;
       case 'relatorios':return <ReportsView db={db} session={demoSession}/>;
       case 'departamentos':return <PreviewDepartmentsPortal db={db} session={demoSession} onUpdateDatabase={updateDb} onNavigate={navigate}/>;
-      case 'agenda':return <AgendaView db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
-      case 'aniversariantes':return <BirthdaysView db={db} session={demoSession}/>;
-      case 'missoes-especiais':return <SpecialMissionsView db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
-      case 'tutorial':return <TutorialView session={demoSession}/>;
+      case 'agenda':return <PreviewAgendaPortal db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
+      case 'aniversariantes':return <PreviewBirthdaysPortal db={db} session={demoSession}/>;
+      case 'missoes-especiais':return <PreviewMissionsPortal db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
+      case 'tutorial':return <PreviewTutorialPortal session={demoSession} onNavigate={navigate}/>;
       case 'administracao':return <DemoAdminCenter key={profile} db={db} session={demoSession} onNavigate={navigate}/>;
       case 'central-cuidados':return <DemoCareCenter db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'} onReport={()=>navigate('relatorio-cuidado')} onRadar={()=>navigate('radar')}/>;
       case 'controle-chamadas':return <DemoCallOverview db={db} session={demoSession} followups={followups} onFollowup={entry=>setFollowups(previous=>[entry,...previous])}/>;
       case 'ranking-departamentos':return <DemoDepartmentRanking db={db} session={demoSession}/>;
       case 'relatorio-cuidado':return <DemoCareReport db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'}/>;
-      case 'configuracoes':if(profile==='lider')return <DemoDeviceAudit db={db} session={demoSession}/>;
-        return <SettingsView db={db} session={demoSession}
-        onResetData={()=>{setDb(createPreviewDemoDatabase());setFollowups([]);notify('Apenas os dados fictícios foram restaurados.');}}
-        onUpdateGoals={goals=>updateDb({...db,goals})}
-        onUpdateDatabase={updateDb}
-        onForcePull={blocked} onForcePush={blocked}/>;
+      case 'configuracoes':return <PreviewSettingsPortal db={db} session={demoSession} appearance={appearance} density={density} onAppearance={setAppearance} onDensity={setDensity} onReset={()=>{setDb(createPreviewDemoDatabase());setFollowups([]);notify('Somente exemplos fictícios foram restaurados.');}} onNavigate={navigate}/>;
     }
   };
   const mobileIds:ViewName[]=profile==='secretario-dep'?['inicio','central-cuidados','radar']:['inicio','presenca','central-cuidados','membros'];
@@ -218,7 +218,7 @@ export default function PreviewDemoApp() {
     </button>
   );
   return (
-    <div className={`preview-demo-shell ${collapsed?'is-collapsed':''}`}>
+    <div className={`preview-demo-shell ${collapsed?'is-collapsed':''} ${density==='compact'?'is-compact':''} ${appearance==='dark'?'is-dark':''}`}>
       <header className="preview-demo-security" role="status">
         <div className="preview-demo-security-text">
           <LockKeyhole size={17} aria-hidden="true"/>
