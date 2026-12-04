@@ -144,3 +144,46 @@ describe('8.5 EBD portal navigation',()=>{
   expect(home).toContain('allowed.includes');
  });
 });
+
+
+describe('8.5 weekly executive, integrity and department responsibilities',()=>{
+ it('counts only elapsed official services, ignores duplicate and deleted calls, includes extras',async()=>{
+  const {executiveWeek,inspectDemoIntegrity}=await import('../src/preview/PreviewExecutiveMetrics');
+  const db:import('../src/services/db').AppDatabase={departments:[{id:'a',name:'A',description:''},{id:'b',name:'B',description:''}],people:[],goals:[],pastoralLogs:[],attendances:[
+    {id:'1',date:'2026-11-26',type:'Quinta',department:'A',presentIds:[]},
+    {id:'2',date:'2026-11-26',type:'Quinta',department:'A',presentIds:[]},
+    {id:'3',date:'2026-11-29',type:'Domingo',department:'B',presentIds:[],deleted:true},
+    {id:'4',date:'2026-11-24',type:'Terça',department:'B',presentIds:['unknown']},
+    {id:'5',date:'2026-11-24',type:'Terça',department:'B',presentIds:[]}
+  ]};
+  const snapshot=JSON.stringify(db);
+  const week=executiveWeek(db,'2026-11-29','2026-11-30');
+  expect(week.start).toBe('2026-11-23');expect(week.end).toBe('2026-11-29');
+  expect(week.expected).toBe(4);expect(week.completed).toBe(1);expect(week.extras).toBe(1);
+  expect(executiveWeek(db,'2026-11-29','2026-11-29').expected).toBe(2);
+  const issues=inspectDemoIntegrity(db);
+  expect(issues.find(x=>x.id==='calls')?.items.length).toBe(1);
+  expect(issues.find(x=>x.id==='references')?.items.length).toBe(1);
+  expect(JSON.stringify(db)).toBe(snapshot);
+ });
+ it('resolves only active people in the selected department',async()=>{
+  const {resolveResponsible}=await import('../src/preview/PreviewResponsibilities');
+  const p={id:'p',name:'Exemplo',phone:'',department:'A',role:'Líder' as const,status:'Ativo' as const,startDate:'2026-01-01',createdAt:'2026-01-01'};
+  const db:import('../src/services/db').AppDatabase={departments:[{id:'a',name:'A',description:''},{id:'b',name:'B',description:''}],people:[p],goals:[],pastoralLogs:[],attendances:[]};
+  expect(resolveResponsible(db,{a:{'Líder principal':'p'}},'a','Líder principal')?.id).toBe('p');
+  expect(resolveResponsible(db,{b:{'1º secretário':'p'}},'b','1º secretário')).toBeUndefined();
+  expect(resolveResponsible({...db,people:[{...p,deleted:true}]},{a:{'Líder principal':'p'}},'a','Líder principal')).toBeUndefined();
+ });
+ it('handles a synthetic 600-person dataset without modifying it',async()=>{
+  const {executiveWeek,inspectDemoIntegrity}=await import('../src/preview/PreviewExecutiveMetrics');
+  const departments=Array.from({length:6},(_,i)=>({id:'d'+i,name:'D'+i,description:''}));
+  const people=Array.from({length:600},(_,i)=>({id:'p'+i,name:'Pessoa fictícia '+i,phone:'',department:'D'+i%6,role:'Membro' as const,status:'Ativo' as const,startDate:'2026-01-01',createdAt:'2026-11-25'}));
+  const attendances=departments.flatMap(d=>['2026-11-26','2026-11-29'].map((date,i)=>({id:d.id+i,date,type:(i?'Domingo':'Quinta') as 'Domingo'|'Quinta',department:d.name,presentIds:people.filter(p=>p.department===d.name).map(p=>p.id)})));
+  const db:import('../src/services/db').AppDatabase={departments,people,attendances,goals:[],pastoralLogs:[]};
+  const before=JSON.stringify(db);
+  expect(executiveWeek(db,'2026-11-29','2026-11-30').completed).toBe(12);
+  expect(executiveWeek(db,'2026-11-29','2026-11-30').newRecords).toBe(600);
+  expect(inspectDemoIntegrity(db).find(x=>x.id==='contact')?.items.length).toBe(600);
+  expect(JSON.stringify(db)).toBe(before);
+ });
+});
