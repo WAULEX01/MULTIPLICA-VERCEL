@@ -10,7 +10,7 @@
     "test": "vitest run --config vitest.config.ts",
     "preview": "vite preview",
     "prebuild": "vitest run tests/mobileDeepPerf827.test.ts tests/mobileNavigationRadar.test.ts tests/mobileMemberRendering.test.ts tests/radarAttendanceIndex.test.ts tests/dashboardReportsPerformance.test.ts tests/previewSandboxSafety.test.ts tests/previewDepartments.test.ts tests/previewComplementary.test.ts --config vitest.config.ts",
-    "test:lab-http": "node --test docs/homologacao-v85/teste-api-local.mjs"
+    "test:lab-http": "node --test docs/homologacao-v85/teste-api-local.mjs docs/homologacao-v85/teste-fila-local.mjs"
   },
   "dependencies": {
     "chart.js": "^4.5.1",
