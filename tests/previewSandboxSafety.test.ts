@@ -488,3 +488,39 @@ describe('8.5 welcome contact',()=>{
   expect(source('src/preview/PreviewDemoApp.tsx')).toContain('<DashboardView demoMode ');
  });
 });
+
+
+describe('8.5 professional audit presentation',()=>{
+ it('filters by period, accent-insensitive search and action category without changing logs',async()=>{
+  const {filterAuditLogs,auditCategory,makeAuditExamples}=await import('../src/utils/auditPresentation');
+  const now=Date.parse('2026-12-04T12:00:00Z');
+  const logs=makeAuditExamples(now);
+  const old={...logs[0],id:'old',timestamp:'2026-11-20T12:00:00Z'};
+  const data=[...logs,old,logs[0]];
+  const before=JSON.stringify(data);
+  expect(filterAuditLogs(data,{now,period:'3'})).toHaveLength(4);
+  expect(filterAuditLogs(data,{now,period:'30'})).toHaveLength(5);
+  expect(filterAuditLogs(data,{now,query:'lider'})).toHaveLength(2);
+  expect(filterAuditLogs(data,{now,category:'chamada'})).toHaveLength(1);
+  expect(auditCategory('Excluiu cadastro')).toBe('exclusao');
+  expect(JSON.stringify(data)).toBe(before);
+ });
+ it('groups dates in Rondônia and handles missing dates',async()=>{
+  const {auditDay,auditHour,groupAuditLogs,makeAuditExamples}=await import('../src/utils/auditPresentation');
+  expect(auditDay('2026-12-04T02:30:00Z')).toBe('03/12/2026');
+  expect(auditHour('invalid')).toBe('Horário indisponível');
+  const logs=makeAuditExamples(Date.parse('2026-12-04T12:00:00Z'));
+  expect(groupAuditLogs(logs)).toHaveLength(1);
+ });
+ it('preserves administrative scope, demo isolation and compact pagination',()=>{
+  const dashboard=source('src/views/DashboardView.tsx');
+  const component=source('src/components/AuditPresentation.tsx');
+  expect(dashboard).toContain('{isAdmin && <AuditPresentation');
+  expect(dashboard).toContain('if (loadingLogs || demoMode || !isAdmin) return;');
+  expect(component).toContain('const source=examples&&demoMode?samples:logs');
+  expect(component).toContain('const remoteMore=!demoMode&&!examples');
+  expect(component).toContain('filtered.slice(0,limit)');
+  expect(component).not.toMatch(/\b(?:fetch|localStorage|sessionStorage|indexedDB)\b/);
+  expect(component).toContain('Consulta somente leitura.');
+ });
+});
