@@ -5,6 +5,7 @@ import { DemoDeviceAudit, DemoCallOverview, DemoDepartmentRanking, canReviewCall
 import { DemoCareReport } from './PreviewCareReport';
 import { DemoAdminCenter, DemoCareCenter, DemoSimpleRadar } from './PreviewAdminCare';
 import { PortalHome, PORTAL_GROUPS } from './PreviewEbdPortal';
+import { PreviewDepartmentsPortal } from './PreviewDepartmentsPortal';
 import type { AppDatabase, UserSession, Person, Department, AttendanceRecord } from '../services/db';
 import {
   LayoutDashboard, Users, ClipboardCheck, HeartHandshake, BarChart3,
@@ -17,7 +18,6 @@ const PeopleListView = lazy(() => import('../views/PeopleListView').then(m => ({
 const AttendanceView = lazy(() => import('../views/AttendanceView').then(m => ({default:m.AttendanceView})));
 const RadarView = lazy(() => import('../views/RadarView').then(m => ({default:m.RadarView})));
 const ReportsView = lazy(() => import('../views/ReportsView').then(m => ({default:m.ReportsView})));
-const DepartmentsView = lazy(() => import('../views/DepartmentsView').then(m => ({default:m.DepartmentsView})));
 const AgendaView = lazy(() => import('../views/AgendaView').then(m => ({default:m.AgendaView})));
 const BirthdaysView = lazy(() => import('../views/BirthdaysView').then(m => ({default:m.BirthdaysView})));
 const SpecialMissionsView = lazy(() => import('../views/SpecialMissionsView').then(m => ({default:m.SpecialMissionsView})));
@@ -151,7 +151,7 @@ export default function PreviewDemoApp() {
     if(item.id==='administracao'||item.id==='controle-chamadas'||item.id==='ranking-departamentos')return canReviewCalls(demoSession);
     if(item.id==='central-cuidados'||item.id==='relatorio-cuidado')return canReviewCalls(demoSession)||profile==='lider'||profile==='secretario-dep';
     if(profile==='secretario-dep')return ['inicio','tutorial','relatorio-cuidado','central-cuidados','radar'].includes(item.id);
-    return profile!=='lider'||item.id!=='departamentos';
+    return true;
   });
   const [view,setView]=useState<ViewName>('inicio');
   const [targetDepartment,setTargetDepartment]=useState<string|undefined>();
@@ -188,10 +188,7 @@ export default function PreviewDemoApp() {
         initialDepartmentFilter={targetDepartment}/>;
       case 'radar':return advancedRadar&&profile!=='secretario-dep'?<><button type="button" className="btn btn-secondary" onClick={()=>setAdvancedRadar(false)}>Voltar ao radar simples</button><RadarView db={db} session={demoSession} onUpdatePastoralLogs={pastoralLogs=>updateDb({...db,pastoralLogs})}/></>:<DemoSimpleRadar db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'} onReport={()=>navigate('relatorio-cuidado')} onAdvanced={()=>setAdvancedRadar(true)}/>;
       case 'relatorios':return <ReportsView db={db} session={demoSession}/>;
-      case 'departamentos':return <DepartmentsView db={db} session={demoSession}
-        onUpdateDepts={departments=>updateDb({...db,departments})}
-        onHardDeleteDept={id=>updateDb({...db,departments:db.departments.filter(d=>d.id!==id)})}
-        onNavigate={navigate}/>;
+      case 'departamentos':return <PreviewDepartmentsPortal db={db} session={demoSession} onUpdateDatabase={updateDb} onNavigate={navigate}/>;
       case 'agenda':return <AgendaView db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
       case 'aniversariantes':return <BirthdaysView db={db} session={demoSession}/>;
       case 'missoes-especiais':return <SpecialMissionsView db={db} session={demoSession} onUpdateDatabase={updateDb}/>;
