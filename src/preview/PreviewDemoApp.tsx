@@ -6,9 +6,10 @@ import { PreviewAgendaPortal } from './PreviewAgendaPortal';
 import { PreviewBirthdaysPortal } from './PreviewBirthdaysPortal';
 import { PreviewMissionsPortal } from './PreviewMissionsPortal';
 import { PreviewTutorialPortal } from './PreviewTutorialPortal';
-import { DemoDeviceAudit, DemoCallOverview, DemoDepartmentRanking, canReviewCalls, type DemoFollowup } from './PreviewDepartmentFollowup';
+import { DemoCallOverview, DemoDepartmentRanking, type DemoFollowup } from './PreviewDepartmentFollowup';
 import { DemoCareReport } from './PreviewCareReport';
 import type { DemoResponsibilities } from './PreviewResponsibilities';
+import { expandDemoDatabase, canOpenDemoView, type PreviewProfile, type DemoSize } from './PreviewLoadScenario';
 import { DemoAdminCenter, DemoCareCenter, DemoSimpleRadar } from './PreviewAdminCare';
 import { PortalHome, PORTAL_GROUPS } from './PreviewEbdPortal';
 import { PreviewDepartmentsPortal } from './PreviewDepartmentsPortal';
@@ -147,17 +148,13 @@ type ViewName=typeof MENU[number]['id'];
 
 export default function PreviewDemoApp() {
   const [db,setDb]=useState<AppDatabase>(createPreviewDemoDatabase);
-  const [profile,setProfile]=useState<'pastor'|'secretaria'|'lider'|'secretario-dep'>('pastor');
+  const [profile,setProfile]=useState<PreviewProfile>('pastor');
   const [followups,setFollowups]=useState<DemoFollowup[]>([]);
   const [responsibilities,setResponsibilities]=useState<DemoResponsibilities>({});
   const [advancedRadar,setAdvancedRadar]=useState(false);
+  const [demoSize,setDemoSize]=useState<DemoSize>(24);
   const demoSession=profile==='lider'?DEMO_LEADER:profile==='secretaria'?DEMO_SECRETARY:profile==='secretario-dep'?DEMO_DEPT_SECRETARY:DEMO_PASTOR;
-  const visibleMenu=MENU.filter(item=>{
-    if(item.id==='administracao'||item.id==='controle-chamadas'||item.id==='ranking-departamentos')return canReviewCalls(demoSession);
-    if(item.id==='central-cuidados'||item.id==='relatorio-cuidado')return canReviewCalls(demoSession)||profile==='lider'||profile==='secretario-dep';
-    if(profile==='secretario-dep')return ['inicio','tutorial','relatorio-cuidado','central-cuidados','radar'].includes(item.id);
-    return true;
-  });
+  const visibleMenu=MENU.filter(item=>canOpenDemoView(profile,item.id));
   const [view,setView]=useState<ViewName>('inicio');
   const [targetDepartment,setTargetDepartment]=useState<string|undefined>();
   const [moreOpen,setMoreOpen]=useState(false);
@@ -180,6 +177,12 @@ export default function PreviewDemoApp() {
   const updateDb = (newDb:AppDatabase) => {
     setDb(newDb);
     notify('Alteração feita apenas nesta demonstração. Nenhum registro foi enviado ao banco oficial.');
+  };
+  const loadScenario=(size:DemoSize)=>{
+    if(profile!=='pastor')return;
+    const sample=expandDemoDatabase(createPreviewDemoDatabase(),size);
+    setDb(sample);setDemoSize(size);setFollowups([]);setResponsibilities({});
+    notify('Cenário fictício carregado: '+sample.people.length+' pessoas. Nenhum dado real foi consultado.');
   };
   const blocked = () => notify('Esta operação está bloqueada na demonstração e não será enviada ao Supabase.');
   const renderContent=() => {
@@ -205,7 +208,7 @@ export default function PreviewDemoApp() {
       case 'controle-chamadas':return <DemoCallOverview db={db} session={demoSession} responsibilities={responsibilities} followups={followups} onFollowup={entry=>setFollowups(previous=>[entry,...previous])}/>;
       case 'ranking-departamentos':return <DemoDepartmentRanking db={db} session={demoSession}/>;
       case 'relatorio-cuidado':return <DemoCareReport db={db} session={demoSession} departmentSecretary={profile==='secretario-dep'}/>;
-      case 'configuracoes':return <PreviewSettingsPortal db={db} session={demoSession} appearance={appearance} density={density} onAppearance={setAppearance} onDensity={setDensity} onReset={()=>{setDb(createPreviewDemoDatabase());setFollowups([]);setResponsibilities({});notify('Somente exemplos fictícios foram restaurados.');}} onNavigate={navigate}/>;
+      case 'configuracoes':return <PreviewSettingsPortal db={db} session={demoSession} appearance={appearance} density={density} demoSize={demoSize} onLoadScenario={loadScenario} onAppearance={setAppearance} onDensity={setDensity} onReset={()=>{setDb(createPreviewDemoDatabase());setDemoSize(24);setFollowups([]);setResponsibilities({});notify('Somente exemplos fictícios foram restaurados.');}} onNavigate={navigate}/>;
     }
   };
   const mobileIds:ViewName[]=profile==='secretario-dep'?['inicio','central-cuidados','radar']:['inicio','presenca','central-cuidados','membros'];
@@ -227,7 +230,7 @@ export default function PreviewDemoApp() {
           <strong>VERSÃO 8.5 • DEMONSTRAÇÃO ISOLADA</strong>
           <span>Dados 100% fictícios · sem conexão com o banco oficial</span>
         </div>
-        <button type="button" title="Restaurar exemplos" aria-label="Restaurar exemplos fictícios" onClick={()=>{if(!window.confirm('Restaurar os exemplos e descartar as alterações desta demonstração?'))return;setDb(createPreviewDemoDatabase());setFollowups([]);setResponsibilities({});notify('Dados fictícios restaurados.');}}>
+        <button type="button" title="Restaurar exemplos" aria-label="Restaurar exemplos fictícios" onClick={()=>{if(!window.confirm('Restaurar os exemplos e descartar as alterações desta demonstração?'))return;setDb(createPreviewDemoDatabase());setDemoSize(24);setFollowups([]);setResponsibilities({});notify('Dados fictícios restaurados.');}}>
           <RefreshCw size={17} aria-hidden="true"/><span className="mp85-reset-label">Restaurar exemplos</span>
         </button>
       </header>
