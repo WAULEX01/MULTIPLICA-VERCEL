@@ -540,3 +540,29 @@ describe('8.5 attendance period selector',()=>{
   expect(dashboard).toContain('periodStart.setDate(periodStart.getDate() - (attendanceWeeks * 7 - 1))');
  });
 });
+
+
+describe('8.5 final mobile-first visual polish',()=>{
+ it('loads the final visual layer after the existing styles, only in preview',()=>{
+  const entry=source('src/main.tsx');
+  expect(entry.indexOf("import './styles/preview-polish-v85.css'")).toBeGreaterThan(entry.indexOf("import './styles/preview-complementary-v85.css'"));
+  expect(entry).toContain('<PreviewDemoApp />');
+  const css=source('src/styles/preview-polish-v85.css');
+  expect(css).toContain('.preview-demo-shell .mp85-engagement-list');
+  expect(css).toContain('flex-wrap:nowrap!important');
+  expect(css).toContain('repeat(auto-fit,minmax(min(100%,185px),1fr))');
+  expect(css).toContain('prefers-reduced-motion:reduce');
+  expect(css).toContain(':focus-visible');
+  expect(css).toContain('safe-area-inset-bottom');
+  expect(css).not.toMatch(/@import|url\s*\(/);
+ });
+ it('keeps activation and leadership lists vertically aligned and uses responsive quick access cards',()=>{
+  const dashboard=source('src/views/DashboardView.tsx');
+  expect(dashboard).toContain('mp85-dashboard-stats');
+  expect(dashboard.match(/className="mp85-engagement-list"/g)).toHaveLength(2);
+  expect(dashboard.match(/className="glass-card mp85-engagement-card"/g)).toHaveLength(2);
+  expect(dashboard).toContain('minmax(min(100%, 280px), 1fr)');
+  expect(dashboard).toContain('getLeaderScore(p)');
+  expect(dashboard).toContain('activatedCount');
+ });
+});
