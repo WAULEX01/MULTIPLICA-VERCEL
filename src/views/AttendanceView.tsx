@@ -1,6 +1,6 @@
 // src/views/AttendanceView.tsx
 import { getLocalDateISO } from '../utils/localDate';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import type { AppDatabase, AttendanceRecord, UserSession } from '../services/db';
 import { personInDepartment, generateUUID, getUserAllowedDepartments, canUserSelectDepartment, getDepartmentTheme, getVisibleDepartments, getPersonSubGroup } from '../services/db';
 import { Save, Clock, Trash2, ShieldAlert, Check, Edit, Users, ChevronDown, ChevronUp, CheckCircle, XCircle, Zap } from 'lucide-react';
@@ -159,53 +159,55 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
   // Track expanded record details in history tab
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
 
-  const activeDeptPeople = db.people.filter(
+  const activeDeptPeople = useMemo(() => db.people.filter(
     p => p.status === 'Ativo' && !p.deleted && personInDepartment(p, selectedDept)
-  );
+  ), [db.people, selectedDept]);
 
   // Subgrupos disponíveis no departamento selecionado (ex.: 'Huperetes' após fusão)
-  const availableSubGroups = Array.from(new Set(
+  const availableSubGroups = useMemo(() => Array.from(new Set(
     activeDeptPeople.map(p => getPersonSubGroup(p, selectedDept)).filter(Boolean) as string[]
-  ));
+  )), [activeDeptPeople, selectedDept]);
 
   // Flag: is this the Atalaias de Cristo department?
   const isAtalaias = selectedDept.toLowerCase().includes('atalaia');
 
   // --- Atalaias: alphabetical split into Grupo A and Grupo B ---
-  const sortedMembers = activeDeptPeople
+  const sortedMembers = useMemo(() => activeDeptPeople
     .filter(p => p.role === 'Membro')
-    .sort(compareByName);
+    .sort(compareByName), [activeDeptPeople]);
   const midPoint = Math.ceil(sortedMembers.length / 2);
-  const groupAMembers = sortedMembers.slice(0, midPoint);
-  const groupBMembers = sortedMembers.slice(midPoint);
-  const otherProfiles = activeDeptPeople
+  const groupAMembers = useMemo(() => sortedMembers.slice(0, midPoint), [sortedMembers, midPoint]);
+  const groupBMembers = useMemo(() => sortedMembers.slice(midPoint), [sortedMembers, midPoint]);
+  const otherProfiles = useMemo(() => activeDeptPeople
     .filter(p => p.role !== 'Membro')
-    .sort(compareByName);
+    .sort(compareByName), [activeDeptPeople]);
   const currentGroupList =
     groupTab === 'grupoA' ? groupAMembers
     : groupTab === 'grupoB' ? groupBMembers
     : otherProfiles;
 
   // --- Standard departments: Membros or Outros ---
-  const filteredDeptPeople = activeDeptPeople.filter(p =>
+  const filteredDeptPeople = useMemo(() => activeDeptPeople.filter(p =>
     roleFilter === 'membros' ? p.role === 'Membro' : p.role !== 'Membro'
-  );
+  ), [activeDeptPeople, roleFilter]);
 
   // Aplica o filtro de subgrupo (ex.: separar Huperetes) sobre o filtro de perfil
-  const subgroupFiltered = subGroupFilter === 'todos'
+  const subgroupFiltered = useMemo(() => subGroupFilter === 'todos'
     ? filteredDeptPeople
-    : filteredDeptPeople.filter(p => getPersonSubGroup(p, selectedDept) === subGroupFilter);
+    : filteredDeptPeople.filter(p => getPersonSubGroup(p, selectedDept) === subGroupFilter), [filteredDeptPeople, subGroupFilter, selectedDept]);
 
   // The active list for select-all depends on which mode we're in
   // A chamada deve manter a mesma ordem de nomes em todos os departamentos.
   // Antes, somente os grupos especiais passavam pela ordenação alfabética.
-  const activeList = isAtalaias ? currentGroupList : [...subgroupFiltered].sort(compareByName);
+  const activeList = useMemo(() => isAtalaias ? currentGroupList : [...subgroupFiltered].sort(compareByName), [isAtalaias, currentGroupList, subgroupFiltered]);
 
   // Filters affect display only; original group bulk actions are unchanged.
-  const presentSet = new Set(presentIds);
+  const presentSet = useMemo(() => new Set(presentIds), [presentIds]);
   const markedCount = activeDeptPeople.filter(p => presentSet.has(p.id)).length;
   const groupMarked = activeList.filter(p => presentSet.has(p.id)).length;
-  const displayedList = activeList.filter(p => normalizeForSort(p.name).includes(normalizeForSort(attendanceSearch.trim())) && (attendanceFilter === 'all' || (attendanceFilter === 'marked' ? presentSet.has(p.id) : !presentSet.has(p.id))));
+  const searchKey = normalizeForSort(attendanceSearch.trim());
+  const searchedList = useMemo(() => searchKey ? activeList.filter(p => normalizeForSort(p.name).includes(searchKey)) : activeList, [activeList, searchKey]);
+  const displayedList = useMemo(() => attendanceFilter === 'all' ? searchedList : searchedList.filter(p => attendanceFilter === 'marked' ? presentSet.has(p.id) : !presentSet.has(p.id)), [searchedList, attendanceFilter, presentSet]);
   const officialCall = type === 'Domingo' || type === 'Quinta';
 
   // Ref sempre atualizada com o db mais recente (incluindo dados do último poll).
@@ -523,7 +525,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
   // v8.2: histórico lógico estável. Registros legados duplicados com a mesma
   // data + departamento + tipo aparecem como uma única chamada, preservando a
   // união das presenças. O banco original não é apagado por esta visualização.
-  const deptHistory = Array.from(
+  const deptHistory = useMemo(() => Array.from(
     db.attendances
       .filter(a => !a.deleted && a.department === selectedDept)
       .reduce((map, a) => {
@@ -543,7 +545,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
         return map;
       }, new Map<string, AttendanceRecord>())
       .values()
-  ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()), [db.attendances, selectedDept]);
 
   // 2. Filtered history based on chosen time range
   const filteredHistory = filterByTimeRange(deptHistory);
