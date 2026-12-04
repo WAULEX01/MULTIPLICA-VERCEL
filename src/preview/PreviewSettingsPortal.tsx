@@ -5,6 +5,7 @@ import {
   LockKeyhole, Monitor, Moon, Palette, RefreshCcw, ShieldCheck, Smartphone, Sun, Users,
 } from 'lucide-react';
 import { DemoDeviceAudit } from './PreviewDepartmentFollowup';
+import { DEMO_SIZES, type DemoSize } from './PreviewLoadScenario';
 
 type Tab='overview'|'visual'|'security'|'examples';
 export type DemoAppearance='light'|'dark';
@@ -14,6 +15,8 @@ type Props={
   session:UserSession;
   appearance:DemoAppearance;
   density:DemoDensity;
+  demoSize:DemoSize;
+  onLoadScenario:(size:DemoSize)=>void;
   onAppearance:(next:DemoAppearance)=>void;
   onDensity:(next:DemoDensity)=>void;
   onReset:()=>void;
@@ -26,7 +29,7 @@ const tabs:Array<{id:Tab;label:string;icon:typeof ShieldCheck}>=[
   {id:'examples',label:'Dados de teste',icon:Database},
 ];
 
-export function PreviewSettingsPortal({db,session,appearance,density,onAppearance,onDensity,onReset,onNavigate}:Props){
+export function PreviewSettingsPortal({db,session,appearance,density,demoSize,onLoadScenario,onAppearance,onDensity,onReset,onNavigate}:Props){
   const [tab,setTab]=useState<Tab>('overview');
   const [showDeviceAudit,setShowDeviceAudit]=useState(false);
   const [confirmReset,setConfirmReset]=useState(false);
@@ -117,6 +120,7 @@ export function PreviewSettingsPortal({db,session,appearance,density,onAppearanc
             <div><small>Departamentos</small><strong>{counts.depts}</strong></div>
             <div><small>Chamadas</small><strong>{counts.calls}</strong></div>
           </div>
+          {(session.role==='Pastor'||session.role==='Pastor Admin')&&<fieldset className="mp85-comp-choice"><legend>Laboratório de desempenho</legend><p>Carregue uma amostra totalmente fictícia para testar a fluidez das telas. A troca descarta apenas as edições desta sessão demonstrativa.</p><div className="mp85-comp-options">{DEMO_SIZES.map(size=><button key={size} type="button" aria-pressed={demoSize===size} className={demoSize===size?'selected':''} onClick={()=>{if(window.confirm('Carregar '+size+' cadastros fictícios e descartar as alterações de teste?')){onLoadScenario(size);setConfirmReset(false);setResetDone(false);}}}><Database size={21}/><strong>{size} pessoas</strong><small>{size===24?'Amostra básica':size===600?'Carga típica':'Carga ampliada'}</small></button>)}</div><small>Não usa o banco nem o armazenamento oficial. A medida de velocidade depende do aparelho.</small></fieldset>}
           {!confirmReset?<button type="button" className="mp85-comp-button subtle" onClick={()=>{setConfirmReset(true);setResetDone(false);}}><RefreshCcw size={17}/> Restaurar dados fictícios</button>:
           <div className="mp85-comp-reset-confirm" role="group" aria-label="Confirmar restauração"><strong>Deseja descartar as alterações desta demonstração?</strong><p>Os exemplos serão recriados. Nenhuma informação da versão 8.4 será alterada.</p><div className="mp85-comp-actions"><button className="mp85-comp-button primary" type="button" onClick={handleReset}>Sim, restaurar exemplos</button><button type="button" className="mp85-comp-button subtle" onClick={()=>setConfirmReset(false)}>Cancelar</button></div></div>}
           {resetDone&&<p className="mp85-comp-feedback" role="status"><CheckCircle2 size={17}/> Exemplos restaurados nesta sessão.</p>}
