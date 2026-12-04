@@ -1,7 +1,7 @@
 # Multiplica Plus 8.5.0 — roteiro de homologação
 
 ## Limites
-A branch experimental utiliza dados fictícios em memória. Não promover para produção, não conectar ao Supabase oficial, não registrar service worker no domínio oficial e não importar cache ou sessão da 8.4 durante os testes. A versão 8.4 continua referência funcional e de sincronização.
+A branch experimental utiliza dados fictícios em memória, exceto o laboratório pastoral opcional que armazena somente uma sequência de eventos de teste em IndexedDB próprio. Não promover para produção, não conectar ao Supabase oficial, não registrar service worker no domínio oficial e não importar cache ou sessão da 8.4 durante os testes. A versão 8.4 continua referência funcional e de sincronização.
 
 ## Validação funcional e visual
 - [ ] Abrir as 17 rotas permitidas, em cada perfil demonstrativo.
@@ -31,3 +31,18 @@ A branch experimental utiliza dados fictícios em memória. Não promover para p
 - [ ] Aprovação do piloto e decisão explícita de promover versão oficial.
 
 Não medir cobertura de cuidado pelo WhatsApp, não exigir retorno de multiplicadores, não criar escala departamental. Quinta e domingo são os únicos cultos oficiais.
+
+## Homologação local — fase implementada
+Acessar como Pastor > Administração > Sincronização > Ativar / recuperar histórico. O armazenamento local exclusivo `mp85_homologacao_eventos_ficticios_v1` contém somente uma lista limitada de eventos enumerados, não cadastros, presenças reais, tokens ou credenciais. O acesso requer localhost ou subdomínio HTTPS de prévia da Vercel com prefixo do projeto; os aliases oficiais são rejeitados. O modelo de servidor permanece simulado.
+
+Roteiro de aceitação:
+1. Ativar histórico, reiniciar o cenário se necessário, simular perda de internet e tentar confirmação. Devem permanecer duas operações.
+2. Recarregar o navegador, voltar ao laboratório e recuperar histórico. As duas pendências devem permanecer.
+3. Restabelecer conexão simulada, perder confirmação e recuperar histórico novamente. A primeira operação foi aplicada no modelo, mas ainda permanece na fila.
+4. Confirmar a primeira operação: não duplicar aplicação. Confirmar a segunda: fila vazia.
+5. Abrir segunda aba no mesmo endereço, recuperar histórico; transações de escrita devem ler o último estado confirmado antes de acrescentar evento. A interface da outra aba é atualizada ao recuperar, não automaticamente.
+6. Reiniciar somente a simulação, mediante confirmação. Isso não limpa cache oficial nem altera dados da igreja.
+7. Repetir em aparelho físico. Não considerar o teste de serialização equivalente a validação real de IndexedDB, rede ou dois dispositivos.
+
+## Bloqueio externo — próximo marco
+Na consulta de 04/12/2026 não foi encontrado um projeto Supabase separado para 8.5 nem branch de banco de homologação existente. Não criar recurso com cobrança sem autorização específica. Não usar os bancos dos demais aplicativos. Antes de habilitar rede: confirmar organização e custo, provisionar projeto separado, aplicar esquema de teste revisado com RLS e políticas por departamento, usar credenciais específicas e dados sintéticos, validar operações e conflitos contra servidor real, configurar uma prévia dedicada com origem autorizada e comprovar que o projeto oficial está inacessível a essa prévia. Manter a branch atual isolada até essa etapa.
