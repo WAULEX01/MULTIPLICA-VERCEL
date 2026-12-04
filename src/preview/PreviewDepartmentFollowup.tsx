@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { RESPONSIBILITY_ROLES, resolveResponsible, type DemoResponsibilities, type ResponsibilityRole } from './PreviewResponsibilities';
 import type { AppDatabase, UserSession, AttendanceRecord } from '../services/db';
 
 export const canReviewCalls=(s:UserSession)=>['Pastor','Pastor Admin','Secretaria Geral'].includes(s.role);
@@ -102,13 +103,13 @@ export function DemoCallShortcut({db,session,onOpen}:{db:AppDatabase;session:Use
   <button type="button" className="btn btn-primary" onClick={onOpen}>Ver controle de chamadas por culto</button>
  </section>;
 }
-export function DemoCallOverview({db,session,followups,onFollowup}:{db:AppDatabase;session:UserSession;followups:DemoFollowup[];onFollowup:(entry:DemoFollowup)=>void}){
+export function DemoCallOverview({db,session,followups,onFollowup,responsibilities}:{db:AppDatabase;session:UserSession;followups:DemoFollowup[];onFollowup:(entry:DemoFollowup)=>void;responsibilities:DemoResponsibilities}){
  const [date,setDate]=useState(()=>latestDemoService(db).date);
  const [type,setType]=useState<AttendanceRecord['type']>(()=>latestDemoService(db).type);
  const [filter,setFilter]=useState('all');
  const [pendingMonth,setPendingMonth]=useState(()=>latestDemoService(db).date.slice(0,7));
  const [selectedId,setSelectedId]=useState('');
- const [recipient,setRecipient]=useState('Líder principal');
+ const [recipient,setRecipient]=useState<ResponsibilityRole>('Líder principal');
  const [edited,setEdited]=useState<string|null>(null);
  const [feedback,setFeedback]=useState('');
  const [reason,setReason]=useState('A verificar');
@@ -158,8 +159,8 @@ export function DemoCallOverview({db,session,followups,onFollowup}:{db:AppDataba
    <p><small>Última chamada: {r.prior?br(r.prior):'Não localizada'}{r.missing.length?' · Conferir: '+r.missing.map(br).join(', '):''}</small></p>
    {(overdue&&!r.done)&&<button className="btn btn-secondary btn-small" type="button" onClick={()=>select(r.id)}>Acompanhar departamento</button>}
    {overdue&&!r.done&&selected?.id===r.id&&<div style={{...card,border:'1px solid #b7c2d0',marginTop:12}}>
-    <h3>Contatos e orientação pastoral</h3><p><small>Responsáveis oficiais ainda não vinculados na demonstração.</small></p>
-    {['Líder principal','1º secretário','2º secretário'].map(role=><div key={role} style={{padding:'10px 0',borderBottom:'1px solid #d1d5db',display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}><div><strong>{role}</strong><br/><small>Nome e telefone: a conferir</small></div><button type="button" className="btn btn-secondary btn-small" aria-pressed={recipient===role} onClick={()=>{setRecipient(role);setEdited(null);setFeedback('');}}>Preparar mensagem</button></div>)}
+    <h3>Contatos e orientação pastoral</h3><p><small>Vínculos de teste configurados em Administração → Responsáveis. Nenhum contato oficial importado.</small></p>
+    {RESPONSIBILITY_ROLES.map(role=><div key={role} style={{padding:'10px 0',borderBottom:'1px solid #d1d5db',display:'flex',justifyContent:'space-between',gap:8,flexWrap:'wrap'}}><div><strong>{role}</strong><br/><small>{resolveResponsible(db,responsibilities,r.id,role)?.name||'Não vinculado'} · {resolveResponsible(db,responsibilities,r.id,role)?.phone||'Telefone não cadastrado'}</small></div><button type="button" className="btn btn-secondary btn-small" aria-pressed={recipient===role} onClick={()=>{setRecipient(role);setEdited(null);setFeedback('');}}>Preparar mensagem</button></div>)}
     <p>Mensagem para: <strong>{recipient}</strong></p><textarea aria-label="Mensagem de orientação" rows={6} style={{width:'100%',boxSizing:'border-box'}} value={text} onChange={e=>{setEdited(e.target.value);setFeedback('');}}/>
     <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:8}}><button type="button" className="btn btn-primary btn-small" disabled={!text.trim()} onClick={copy}>Copiar mensagem</button><button type="button" className="btn btn-secondary btn-small" onClick={()=>select('')}>Fechar detalhes</button></div>{feedback&&<p role="status">{feedback}</p>}
     <h3>Registrar acompanhamento</h3>
