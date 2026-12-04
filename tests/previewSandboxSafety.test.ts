@@ -304,3 +304,44 @@ describe('8.5 isolated synchronization laboratory',()=>{
   expect(JSON.stringify(sample)).toBe(before);
  });
 });
+
+
+describe('8.5 local integration laboratory',()=>{
+ it('allows only an explicit preview host or localhost, never the production aliases',async()=>{
+  const {allowsLabOrigin,LAB_DB}=await import('../src/preview/PreviewLabPersistence');
+  expect(allowsLabOrigin('multiplicaplus.com.br','https:')).toBe(false);
+  expect(allowsLabOrigin('www.multiplicaplus.com.br','https:')).toBe(false);
+  expect(allowsLabOrigin('ieadjota-multiplicaplus.vercel.app','https:')).toBe(false);
+  expect(allowsLabOrigin('ieadjota-multiplicaplus-preview.vercel.app.evil.test','https:')).toBe(false);
+  expect(allowsLabOrigin('ieadjota-multiplicaplus-preview.vercel.app','http:')).toBe(false);
+  expect(allowsLabOrigin('ieadjota-multiplicaplus-preview.vercel.app','https:')).toBe(true);
+  expect(allowsLabOrigin('localhost','http:')).toBe(true);
+  expect(LAB_DB).toBe('mp85_homologacao_eventos_ficticios_v1');
+ });
+ it('replays serialized events after reload and preserves unconfirmed operations',async()=>{
+  const {appendLabEvent,replayLabEvents,validateLabEvents}=await import('../src/preview/PreviewLabPersistence');
+  let history=appendLabEvent(undefined,'offline');
+  history=appendLabEvent(history,'ack');
+  expect(replayLabEvents(JSON.parse(JSON.stringify(history))).queue.length).toBe(2);
+  history=appendLabEvent(history,'online');
+  history=appendLabEvent(history,'ack-lost');
+  const recovered=replayLabEvents(JSON.parse(JSON.stringify(history)));
+  expect(recovered.queue.length).toBe(2);
+  expect(recovered.present).toEqual(['demo-a','demo-b']);
+  const retry=replayLabEvents(appendLabEvent(history,'ack'));
+  expect(retry.queue.length).toBe(1);
+  expect(retry.version).toBe(recovered.version);
+  expect(()=>validateLabEvents([{name:'not-an-event'}])).toThrow();
+  expect(()=>validateLabEvents(['unknown'])).toThrow();
+  expect(()=>appendLabEvent(Array(200).fill('timeout'),'ack')).toThrow();
+ });
+ it('uses a dedicated transaction without production storage or remote access',()=>{
+  const code=source('src/preview/PreviewLabPersistence.ts');
+  expect(code).toContain("indexedDB.open(LAB_DB,1)");
+  expect(code).toContain("command==='read'?'readonly':'readwrite'");
+  expect(code).toContain('tx.oncomplete=()=>resolve(result)');
+  expect(code).not.toMatch(/\b(?:localStorage|sessionStorage|fetch|deleteDatabase)\b/);
+  expect(code).not.toContain('multiplica_plus_cache');
+  expect(code).not.toContain('pm_sync_queue');
+ });
+});
