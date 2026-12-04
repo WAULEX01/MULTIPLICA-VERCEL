@@ -189,7 +189,7 @@ export default function PreviewDemoApp() {
     if(!visibleMenu.some(item=>item.id===view))return null;
     switch(view){
       case 'inicio':return <PortalHome db={db} session={demoSession} allowed={visibleMenu.map(item=>item.id)} onNavigate={navigate} departmentSecretary={profile==='secretario-dep'}/>;
-      case 'dashboard':return <DashboardView db={db} session={demoSession} onNavigate={navigate} onOpenQuickAdd={blocked} onUpdateDatabase={updateDb}/>;
+      case 'dashboard':return <DashboardView demoMode db={db} session={demoSession} onNavigate={navigate} onOpenQuickAdd={blocked} onUpdateDatabase={updateDb}/>;
       case 'membros':return <PeopleListView db={db} session={demoSession}
         onUpdatePeople={people=>updateDb({...db,people})}
         onResetPassword={blocked} initialDepartmentFilter={targetDepartment}/>;
