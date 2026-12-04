@@ -54,6 +54,10 @@ export async function openLabQueue(directory,identity){
    if(items.length>=200)throw Error('Fila cheia: preserve os itens existentes');
    await commit([...items,{delta:d,status:'pending'}]);
   }),
+  retryBlocked:()=>serial(async()=>{
+   if(items[0]?.status!=='blocked')return false;
+   await commit([{...items[0],status:'pending'},...items.slice(1)]);return true;
+  }),
   // No automatic deletion after timeout, conflict, 401, malformed ACK or 5xx.
   // Stop at the first unresolved item; do not reorder subsequent operations.
   flush:({identity:sessionActor,send})=>serial(async()=>{
