@@ -177,3 +177,31 @@
  .preview-demo-shell .ebd-people-overview-card>small{display:none}
  .preview-demo-shell .ebd-people-overview-card>strong{font-size:1.55rem}
 }
+
+
+/* 8.5 EBD — mobile attendance; visual layer only. */
+.preview-demo-shell .mp85-call-department{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px!important;align-items:center!important}
+.preview-demo-shell .mp85-call-department select{width:100%!important;min-width:0!important}
+.preview-demo-shell .mp85-call-department>span{min-width:0;overflow-wrap:anywhere}
+.preview-demo-shell .mp85-call-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important;border:0!important;padding:5px;background:#f0e6f6;border-radius:14px}
+.preview-demo-shell .mp85-call-tabs button{justify-content:center;min-width:0;min-height:46px;white-space:normal;text-align:center;border-radius:10px;line-height:1.2;padding:9px!important}
+.preview-demo-shell .mp85-call-tabs button:only-child{grid-column:1/-1}
+.preview-demo-shell .mp85-call-parameters{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}
+.preview-demo-shell .mp85-call-parameters>*{min-width:0}
+.preview-demo-shell .mp85-call-parameters input,.preview-demo-shell .mp85-call-parameters select{width:100%!important;box-sizing:border-box;min-width:0!important}
+.mp85-call-service-note{display:grid;gap:5px;padding:12px 14px;margin:0 0 16px;background:#f3ebf9;border:1px solid #e5d4ef;border-radius:13px;color:#633578;font-size:.83rem}
+.mp85-call-service-note span{font-size:.75rem;line-height:1.45}
+.mp85-call-progress{display:grid;gap:7px;padding:14px;margin:10px 0 15px;border:1px solid #e6d8ee;background:#fbf7fd;border-radius:14px}
+.mp85-call-progress>div{display:grid;gap:4px}.mp85-call-progress strong{color:#633578;font-size:1rem}.mp85-call-progress small,.mp85-call-search small{color:#786784;font-size:.72rem;line-height:1.4}
+.mp85-call-progress progress{width:100%;height:10px;accent-color:#168a75}
+.mp85-call-search{display:grid;gap:9px;margin:0 0 14px;min-width:0}
+.mp85-call-search label{display:grid;gap:5px;font-weight:700;font-size:.8rem;color:#633578}
+.mp85-call-search input{width:100%;box-sizing:border-box;min-height:44px;min-width:0}
+.mp85-call-filter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;background:#f1e8f7;border-radius:12px}
+.mp85-call-filter button{min-width:0;min-height:41px;white-space:normal;background:transparent;border:0;border-radius:9px;color:#70517c;font-weight:750;font-size:.76rem;line-height:1.2;cursor:pointer}
+.mp85-call-filter button[aria-pressed=true]{background:#713181;color:#fff;box-shadow:0 2px 7px #71318120}
+.preview-demo-shell .mp85-call-save{width:100%!important;justify-content:center;min-height:48px;border-radius:13px!important;margin-top:18px!important}
+@media(max-width:650px){.preview-demo-shell .mp85-call-department,.preview-demo-shell .mp85-call-parameters{grid-template-columns:minmax(0,1fr)!important}.preview-demo-shell .ebd-attendance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.preview-demo-shell .ebd-attendance-summary-card{min-width:0}.preview-demo-shell .ebd-attendance-page .attendance-card.ebd-attendance-person{gap:6px!important}.preview-demo-shell .ebd-attendance-person-status{white-space:normal;max-width:80px;text-align:center}.preview-demo-shell .mp85-call-tabs button{font-size:.76rem!important}.preview-demo-shell .ebd-attendance-page .glass-card{min-width:0;max-width:100%;box-sizing:border-box}}
+:root[data-theme=dark] .mp85-call-progress,:root[data-theme=dark] .mp85-call-service-note{background:#30233d;border-color:#62476d;color:#eee0f8}
+:root[data-theme=dark] .mp85-call-progress strong,:root[data-theme=dark] .mp85-call-search label{color:#e8d2f4}
+:root[data-theme=dark] .mp85-call-progress small,:root[data-theme=dark] .mp85-call-search small{color:#cdbdd8}
