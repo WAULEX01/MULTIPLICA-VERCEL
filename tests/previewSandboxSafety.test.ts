@@ -242,3 +242,20 @@ describe('8.5 rendering optimization guardrails',()=>{
   expect(code).toContain('[db,weekDate,asOf]');
  });
 });
+
+
+describe('8.5 processing benchmark',()=>{
+ it('reports measured calculation time, preserves the sample and makes no sync changes',async()=>{
+  const {createPreviewDemoDatabase}=await import('../src/preview/PreviewDemoApp');
+  const {expandDemoDatabase}=await import('../src/preview/PreviewLoadScenario');
+  const {measureDemoProcessing}=await import('../src/preview/PreviewBenchmark');
+  const db=expandDemoDatabase(createPreviewDemoDatabase(),600),before=JSON.stringify(db);
+  let ticks=0;
+  const results=measureDemoProcessing(db,'2026-12-04',()=>++ticks);
+  expect(results.length).toBe(3);
+  expect(results.every(r=>r.ms===1&&Number.isFinite(r.result))).toBe(true);
+  expect(JSON.stringify(db)).toBe(before);
+  const code=source('src/preview/PreviewBenchmark.ts');
+  expect(code).not.toMatch(/\b(?:localStorage|sessionStorage|indexedDB|fetch)\b/);
+ });
+});
