@@ -1,6 +1,6 @@
 // src/views/AttendanceView.tsx
 import { getLocalDateISO } from '../utils/localDate';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import type { AppDatabase, AttendanceRecord, UserSession } from '../services/db';
 import { personInDepartment, generateUUID, getUserAllowedDepartments, canUserSelectDepartment, getDepartmentTheme, getVisibleDepartments, getPersonSubGroup } from '../services/db';
 import { Save, Clock, Trash2, ShieldAlert, Check, Edit, Users, ChevronDown, ChevronUp, CheckCircle, XCircle, Zap } from 'lucide-react';
@@ -143,6 +143,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
   
   // Track check-in IDs
   const [presentIds, setPresentIds] = useState<string[]>([]);
+  const [attendanceSearch, setAttendanceSearch] = useState('');
+  const [attendanceFilter, setAttendanceFilter] = useState<'all'|'marked'|'unmarked'>('all');
   const [successMessage, setSuccessMessage] = useState('');
 
   // Grupo A/B tabs — only for Atalaias de Cristo department
@@ -157,50 +159,56 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
   // Track expanded record details in history tab
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
 
-  const activeDeptPeople = db.people.filter(
+  const activeDeptPeople = useMemo(() => db.people.filter(
     p => p.status === 'Ativo' && !p.deleted && personInDepartment(p, selectedDept)
-  );
+  ), [db.people, selectedDept]);
 
   // Subgrupos disponíveis no departamento selecionado (ex.: 'Huperetes' após fusão)
-  const availableSubGroups = Array.from(new Set(
+  const availableSubGroups = useMemo(() => Array.from(new Set(
     activeDeptPeople.map(p => getPersonSubGroup(p, selectedDept)).filter(Boolean) as string[]
-  ));
+  )), [activeDeptPeople, selectedDept]);
 
   // Flag: is this the Atalaias de Cristo department?
   const isAtalaias = selectedDept.toLowerCase().includes('atalaia');
 
   // --- Atalaias: alphabetical split into Grupo A and Grupo B ---
-  const sortedMembers = activeDeptPeople
+  const sortedMembers = useMemo(() => activeDeptPeople
     .filter(p => p.role === 'Membro')
-    .sort(compareByName);
+    .sort(compareByName), [activeDeptPeople]);
   const midPoint = Math.ceil(sortedMembers.length / 2);
-  const groupAMembers = sortedMembers.slice(0, midPoint);
-  const groupBMembers = sortedMembers.slice(midPoint);
-  const otherProfiles = activeDeptPeople
+  const groupAMembers = useMemo(() => sortedMembers.slice(0, midPoint), [sortedMembers, midPoint]);
+  const groupBMembers = useMemo(() => sortedMembers.slice(midPoint), [sortedMembers, midPoint]);
+  const otherProfiles = useMemo(() => activeDeptPeople
     .filter(p => p.role !== 'Membro')
-    .sort(compareByName);
+    .sort(compareByName), [activeDeptPeople]);
   const currentGroupList =
     groupTab === 'grupoA' ? groupAMembers
     : groupTab === 'grupoB' ? groupBMembers
     : otherProfiles;
 
   // --- Standard departments: Membros or Outros ---
-  const filteredDeptPeople = activeDeptPeople.filter(p =>
+  const filteredDeptPeople = useMemo(() => activeDeptPeople.filter(p =>
     roleFilter === 'membros' ? p.role === 'Membro' : p.role !== 'Membro'
-  );
+  ), [activeDeptPeople, roleFilter]);
 
   // Aplica o filtro de subgrupo (ex.: separar Huperetes) sobre o filtro de perfil
-  const subgroupFiltered = subGroupFilter === 'todos'
+  const subgroupFiltered = useMemo(() => subGroupFilter === 'todos'
     ? filteredDeptPeople
-    : filteredDeptPeople.filter(p => getPersonSubGroup(p, selectedDept) === subGroupFilter);
+    : filteredDeptPeople.filter(p => getPersonSubGroup(p, selectedDept) === subGroupFilter), [filteredDeptPeople, subGroupFilter, selectedDept]);
 
   // The active list for select-all depends on which mode we're in
   // A chamada deve manter a mesma ordem de nomes em todos os departamentos.
   // Antes, somente os grupos especiais passavam pela ordenação alfabética.
-  const activeList = isAtalaias ? currentGroupList : [...subgroupFiltered].sort(compareByName);
+  const activeList = useMemo(() => isAtalaias ? currentGroupList : [...subgroupFiltered].sort(compareByName), [isAtalaias, currentGroupList, subgroupFiltered]);
 
-  // Total exibido no cabeçalho da lista (respeita o filtro de subgrupo)
-  const headerTotal = isAtalaias ? activeDeptPeople.length : (subGroupFilter === 'todos' ? activeDeptPeople.length : subgroupFiltered.length);
+  // Filters affect display only; original group bulk actions are unchanged.
+  const presentSet = useMemo(() => new Set(presentIds), [presentIds]);
+  const markedCount = activeDeptPeople.filter(p => presentSet.has(p.id)).length;
+  const groupMarked = activeList.filter(p => presentSet.has(p.id)).length;
+  const searchKey = normalizeForSort(attendanceSearch.trim());
+  const searchedList = useMemo(() => searchKey ? activeList.filter(p => normalizeForSort(p.name).includes(searchKey)) : activeList, [activeList, searchKey]);
+  const displayedList = useMemo(() => attendanceFilter === 'all' ? searchedList : searchedList.filter(p => attendanceFilter === 'marked' ? presentSet.has(p.id) : !presentSet.has(p.id)), [searchedList, attendanceFilter, presentSet]);
+  const officialCall = type === 'Domingo' || type === 'Quinta';
 
   // Ref sempre atualizada com o db mais recente (incluindo dados do último poll).
   // Usa-se esta ref em vez do prop `db` no saveAttendance para evitar que um
@@ -517,7 +525,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
   // v8.2: histórico lógico estável. Registros legados duplicados com a mesma
   // data + departamento + tipo aparecem como uma única chamada, preservando a
   // união das presenças. O banco original não é apagado por esta visualização.
-  const deptHistory = Array.from(
+  const deptHistory = useMemo(() => Array.from(
     db.attendances
       .filter(a => !a.deleted && a.department === selectedDept)
       .reduce((map, a) => {
@@ -537,7 +545,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
         return map;
       }, new Map<string, AttendanceRecord>())
       .values()
-  ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  ).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()), [db.attendances, selectedDept]);
 
   // 2. Filtered history based on chosen time range
   const filteredHistory = filterByTimeRange(deptHistory);
@@ -546,16 +554,23 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
   const gridHistory = [...filteredHistory].reverse();
 
   return (
-    <div className="animate-fade">
-      <div className="view-header" style={{ marginBottom: '1.5rem' }}>
+    <div className="animate-fade ebd-attendance-page">
+      <div className="view-header ebd-attendance-heading" style={{ marginBottom: '1.5rem' }}>
         <div>
-          <h2>Frequência & Chamadas</h2>
-          <p className="subtitle">Gerencie a presença dos membros e consulte o histórico de cultos anteriores</p>
+          <span className="ebd-page-eyebrow">CONTROLE DE FREQUÊNCIA</span>
+          <h2>Chamadas e presenças</h2>
+          <p className="subtitle">Registre presenças com agilidade e acompanhe o histórico de cultos e reuniões.</p>
         </div>
       </div>
 
+      <section className="ebd-attendance-summary" aria-label="Resumo da chamada atual">
+        <div className="ebd-attendance-summary-card"><span>Membros no departamento</span><strong>{activeDeptPeople.length}</strong></div>
+        <div className="ebd-attendance-summary-card"><span>Presenças marcadas</span><strong>{markedCount}</strong></div>
+        <div className="ebd-attendance-summary-card"><span>Sem presença marcada</span><strong>{activeDeptPeople.length - markedCount}</strong></div>
+        <div className="ebd-attendance-summary-card"><span>Chamadas anteriores</span><strong>{deptHistory.length}</strong></div>
+      </section>
       {/* Department Selector at the Top */}
-      <div className="glass-card" style={{ padding: '1.25rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="glass-card mp85-call-department" style={{ padding: '1.25rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <Users size={18} style={{ color: 'var(--power-orange)' }} />
           <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--color-text-main)' }}>
@@ -579,6 +594,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
             value={selectedDept}
             onChange={(e) => {
               setSelectedDept(e.target.value);
+              setAttendanceSearch('');
+              setAttendanceFilter('all');
               setPresentIds([]);
               setExpandedRecordId(null);
               setGroupTab('grupoA');
@@ -605,11 +622,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
       </div>
 
       {/* Tabs Menu */}
-      <div style={{ display: 'flex', borderBottom: '1px solid var(--power-line)', marginBottom: '1.5rem', gap: '1rem' }}>
+      <div className="mp85-call-tabs" style={{ display: 'flex', borderBottom: '1px solid var(--power-line)', marginBottom: '1.5rem', gap: '1rem' }}>
         <button
           onClick={() => {
             setActiveTab('register');
-            handleStartTodayCall();
+            setAttendanceSearch('');
+            setAttendanceFilter('all');
           }}
           style={{
             padding: '0.75rem 1rem',
@@ -689,7 +707,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
               )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.25rem', marginBottom: '1.5rem' }}>
+            <div className="mp85-call-parameters" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.25rem', marginBottom: '1.5rem' }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label htmlFor="att-date">Data da Chamada</label>
                 <input
@@ -724,7 +742,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
               </div>
             </div>
 
-            {/* Chamada Rápida */}
+            <div className="mp85-call-service-note"><strong>{officialCall ? 'Culto oficial' : 'Atividade complementar'}</strong><span>{officialCall ? 'Quinta-feira e domingo integram o controle de regularidade.' : 'Atividades extras são positivas e não geram cobrança obrigatória.'}</span></div>
+             {/* Chamada Rápida */}
             {activeDeptPeople.length > 0 && (
               <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.25rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                 <button
@@ -733,15 +752,15 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
                   onClick={handleSelectAll}
                   style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', background: 'rgba(15, 23, 42, 0.6)' }}
                 >
-                  Marcar Todos Presentes
+                  Marcar grupo presente
                 </button>
                 <button
                   type="button"
                   className="btn btn-secondary btn-small"
-                  onClick={handleDeselectAll}
+                  onClick={() => { if (window.confirm('Desmarcar todas as presenças do grupo atual, inclusive as que não aparecem na pesquisa?')) handleDeselectAll(); }}
                   style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: '#ef4444', background: 'rgba(15, 23, 42, 0.6)' }}
                 >
-                  Marcar Todos Faltaram
+                  Desmarcar grupo
                 </button>
               </div>
             )}
@@ -749,7 +768,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
             {/* Checklist */}
             <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1.5rem' }}>
               <h4 style={{ marginBottom: '1.25rem', color: 'var(--power-orange)', fontSize: '1rem', fontWeight: 700 }}>
-                Lista de Frequência ({presentIds.length} presentes de {headerTotal} no total)
+                Lista de frequência
               </h4>
 
               {/* ── ATALAIAS DE CRISTO: Grupo A / Grupo B / Outros Perfis ── */}
@@ -890,15 +909,27 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
                 </div>
               )}
 
-              {/* ── Member list ── */}
-              {activeList.length > 0 ? (
-                <div className="attendance-grid">
-                  {activeList.map(p => {
-                    const isPresent = presentIds.includes(p.id);
+              <div className="mp85-call-progress"><div><strong>{markedCount} de {activeDeptPeople.length} presenças marcadas</strong><small>Departamento inteiro · {groupMarked}/{activeList.length} no grupo atual</small></div><progress max={Math.max(1,activeDeptPeople.length)} value={markedCount} aria-label="Progresso das presenças marcadas"/><small>Marcar ou desmarcar o grupo afeta todo o grupo atual, inclusive nomes ocultos pelos filtros.</small></div>
+               <div className="mp85-call-search"><label>Buscar nome<input className="form-control" value={attendanceSearch} onChange={e=>setAttendanceSearch(e.target.value)} placeholder="Digite o nome..." /></label><div className="mp85-call-filter" aria-label="Filtrar presenças">{([{id:'all',label:'Todos'},{id:'marked',label:'Presentes'},{id:'unmarked',label:'Não marcados'}] as const).map(f=><button type="button" key={f.id} aria-pressed={attendanceFilter===f.id} onClick={()=>setAttendanceFilter(f.id)}>{f.label}</button>)}</div><small>{displayedList.length} de {activeList.length} pessoas no grupo</small></div>
+               {/* ── Member list ── */}
+              {displayedList.length > 0 ? (
+                <div className="attendance-grid ebd-attendance-list">
+                  {displayedList.map(p => {
+                    const isPresent = presentSet.has(p.id);
                     return (
                       <div
                         key={p.id}
-                        className="attendance-card"
+                        className={`attendance-card ebd-attendance-person ${isPresent ? 'ebd-is-present' : 'ebd-is-absent'}`}
+                        role="checkbox"
+                        tabIndex={0}
+                        aria-checked={isPresent}
+                        aria-label={`${p.name}: ${isPresent ? 'Presente' : 'Sem presença marcada'}`}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            handleTogglePerson(p.id);
+                          }
+                        }}
                         onClick={() => handleTogglePerson(p.id)}
                         style={{
                           cursor: 'pointer',
@@ -928,8 +959,11 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
                             </p>
                           )}
                         </div>
-                        <label className="switch-container" style={{ pointerEvents: 'none' }}>
-                          <input type="checkbox" className="switch-input" checked={isPresent} readOnly />
+                        <span className={`ebd-attendance-person-status ${isPresent ? 'is-present' : 'is-unmarked'}`} aria-hidden="true">
+                          {isPresent ? 'Presente' : 'Não marcado'}
+                        </span>
+                        <label className="switch-container" style={{ pointerEvents: 'none' }} aria-hidden="true">
+                          <input type="checkbox" className="switch-input" checked={isPresent} readOnly tabIndex={-1} />
                           <div className="switch-label"></div>
                         </label>
                       </div>
@@ -938,7 +972,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
                 </div>
               ) : activeDeptPeople.length > 0 ? (
                 <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--power-muted)' }}>
-                  <p>Nenhum membro nesta categoria.</p>
+                  <p>{activeList.length ? 'Nenhuma pessoa corresponde à pesquisa ou ao filtro.' : 'Nenhum membro nesta categoria.'}</p>{activeList.length>0&&<button type="button" className="btn btn-secondary btn-small" onClick={()=>{setAttendanceSearch('');setAttendanceFilter('all');}}>Limpar pesquisa e filtros</button>}
                 </div>
               ) : (
                 <div style={{ textAlign: 'center', padding: '3rem 0', color: 'var(--power-muted)' }}>
@@ -972,7 +1006,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
             {activeDeptPeople.length > 0 && (
               <button 
                 type="submit" 
-                className="btn btn-primary" 
+                className="btn btn-primary mp85-call-save" 
                 style={{ marginTop: '2.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', width: 'auto' }}
               >
                 <Save size={18} />

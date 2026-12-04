@@ -1,43 +1,23 @@
+// SECURITY: v8.5 isolated preview ONLY. No Supabase project URL, key or
+// authenticated session is allowed here. The production branch is untouched.
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js';
 
-const ENV_SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
-const ENV_SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
-const SUPABASE_URL = ENV_SUPABASE_URL || 'https://qaaijdopbuhcfsuvtaew.supabase.co';
-const SUPABASE_KEY = ENV_SUPABASE_KEY || 'sb_publishable_jqKFclSXPITDiphTOSeAjA_G74oCrQd';
-
-export const isSupabaseConfigured = () => Boolean(SUPABASE_URL && SUPABASE_KEY && !SUPABASE_URL.includes('placeholder'));
-
-export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  realtime: { params: { eventsPerSecond: 10 } },
+const PREVIEW_DISABLED_URL = 'https://preview-offline.invalid';
+const PREVIEW_DISABLED_KEY = 'no-supabase-project-in-this-preview';
+const denyRemote = async ():Promise<never> => {
+  throw new Error('PREVIEW_DEMO_NETWORK_DISABLED');
+};
+export const isSupabaseConfigured = () => false;
+export const supabase = createClient(PREVIEW_DISABLED_URL, PREVIEW_DISABLED_KEY, {
+  auth: { persistSession:false, autoRefreshToken:false, detectSessionInUrl:false },
+  global: { fetch: denyRemote },
+  realtime: { params: { eventsPerSecond:1 } },
 });
-
-export const getMultiplicaSessionToken = (): string => {
-  try {
-    const raw = localStorage.getItem('multiplica_plus_session');
-    if (!raw) return '';
-    return JSON.parse(raw)?.sessionToken || '';
-  } catch {
-    return '';
-  }
+export const getMultiplicaSessionToken = () => '';
+export const assertSessionToken = ():never => {
+  throw new Error('PREVIEW_DEMO_NO_OFFICIAL_SESSION');
 };
-
-export const assertSessionToken = () => {
-  const token = getMultiplicaSessionToken();
-  if (!token) throw new Error('SESSION_INVALID');
-  return token;
-};
-
-export const subscribeToRevisionSignal = (onRevision: (revision: number) => void): RealtimeChannel => {
-  return supabase
-    .channel('multiplica-v8-revision')
-    .on(
-      'postgres_changes',
-      { event: 'UPDATE', schema: 'public', table: 'mp_realtime_signal' },
-      payload => {
-        const revision = Number((payload.new as any)?.revision || 0);
-        onRevision(revision);
-      },
-    )
-    .subscribe();
+export const subscribeToRevisionSignal = (_onRevision:(revision:number)=>void):RealtimeChannel => {
+  // Do not subscribe: avoids WebSocket connections and revision listeners.
+  return supabase.channel('preview-sandbox-disabled-no-subscribe');
 };

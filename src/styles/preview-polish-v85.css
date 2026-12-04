@@ -1,0 +1,100 @@
+/* Multiplica Plus 8.5 — final visual layer. UI only, loaded last in preview.
+   Material adaptive layouts / WCAG reflow / React best practices.
+   Existing business handlers, data contracts and permissions are unchanged. */
+.preview-demo-shell{
+ --polish-ink:#35283e;--polish-muted:#71647d;--polish-line:#e7ddeb;
+ --polish-paper:#fff;--polish-soft:#f7f2fa;--polish-accent:#713181;
+ --polish-radius:16px;--polish-gap:clamp(10px,1.4vw,18px);
+ --mp85-muted:var(--polish-muted);--mp85-ink:var(--polish-ink);
+}
+.preview-demo-shell.is-dark{
+ --polish-ink:#f2e8fa;--polish-muted:#cfc2db;--polish-line:#574568;
+ --polish-paper:#252440;--polish-soft:#312b47;--polish-accent:#e2b9f3;
+ --power-white:var(--polish-ink);--power-muted:var(--polish-muted);
+ --power-surface:var(--polish-paper);--power-raised:var(--polish-soft);
+ --power-line:var(--polish-line);--color-text-main:var(--polish-ink);
+ --color-text-muted:var(--polish-muted);--border-color:var(--polish-line);
+ --bg-input:var(--polish-soft);color-scheme:dark;
+}
+.preview-demo-shell .preview-demo-main{width:100%;box-sizing:border-box;padding-inline:clamp(10px,2vw,26px);max-width:1480px}
+.preview-demo-shell :is(.mp85-module,.mp85-home-host,.page-container,.view-container,.ebd-people-page,.ebd-attendance-page,.ebd-radar-page,.ebd-reports-page,.mp85-complementary,.mp85-admin){min-width:0;max-width:100%;box-sizing:border-box}
+.preview-demo-shell :is(.card,.glass-card,.mp85-surface,.mp85-comp-surface){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.preview-demo-shell .mp85-module :is(.card,.glass-card){border-radius:var(--polish-radius)!important;box-shadow:0 3px 12px #42244d0b!important}
+.preview-demo-shell .mp85-module :is(.page-title,.view-header h2){font-size:clamp(1.22rem,2.3vw,1.8rem)!important;line-height:1.25!important;letter-spacing:-.02em;overflow-wrap:anywhere}
+.preview-demo-shell .mp85-module :is(.subtitle,.text-muted){line-height:1.45!important}
+.preview-demo-shell .mp85-module .view-header{gap:10px!important;min-width:0;flex-wrap:wrap}
+.preview-demo-shell :is(.mp85-module,.mp85-home) :is(button,a,input,select,textarea):focus-visible{outline:2px solid #a16bb5!important;outline-offset:3px}
+.preview-demo-shell :is(.mp85-module,.mp85-home) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){max-width:100%;min-width:0;box-sizing:border-box}
+.preview-demo-shell .mp85-module :is(.btn,.mp85-comp-button,.mp85-dept-button){min-height:44px;max-width:100%;white-space:normal!important;line-height:1.3}
+.preview-demo-shell .mp85-module :is(.btn,.mp85-comp-button)>svg{flex-shrink:0}
+.preview-demo-shell .mp85-module :is(.btn,.mp85-comp-button):disabled{cursor:not-allowed}
+.preview-demo-shell .preview-demo-topbar-brand>div{min-width:0}
+.preview-demo-shell .preview-demo-topbar-brand strong{line-height:1.2;overflow-wrap:anywhere}
+.preview-demo-shell .mp85-profile select{min-height:44px;max-width:100%;box-sizing:border-box}
+.preview-demo-shell .mp85-page-heading{margin-bottom:10px;flex-wrap:wrap}
+.preview-demo-shell .mp85-page-heading button{min-height:36px}
+.preview-demo-shell .mp85-nav-group .preview-nav-item{min-height:46px}
+.preview-demo-shell .preview-demo-more-grid .preview-nav-item{min-width:0;overflow-wrap:anywhere}
+.preview-demo-shell .preview-demo-more-header button{width:44px;height:44px;display:grid;place-items:center}
+.preview-demo-shell .mp85-home-layout{gap:var(--polish-gap)}
+.preview-demo-shell .mp85-home-main,.preview-demo-shell .mp85-home-side{gap:var(--polish-gap)}
+.preview-demo-shell .mp85-service-list button{min-height:48px}
+/* Dashboard: eliminate inherited multi-column/flex wrapping in list cards. */
+.preview-demo-shell .mp85-dashboard-stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr))!important;gap:10px!important}
+.preview-demo-shell .mp85-dashboard-stats>.card{padding:14px!important;gap:10px!important;min-height:90px;align-items:center}
+.preview-demo-shell .mp85-dashboard-stats>.card>div:last-child{min-width:0}
+.preview-demo-shell .mp85-dashboard-stats .avatar{width:40px!important;height:40px!important;flex:0 0 40px}
+.preview-demo-shell .mp85-dashboard-stats .avatar svg{width:21px;height:21px}
+.preview-demo-shell .mp85-dashboard-stats h3{font-size:clamp(1.3rem,2vw,1.7rem)!important;line-height:1.1}
+.preview-demo-shell .mp85-dashboard-stats p{font-size:.76rem;line-height:1.35;margin:0!important}
+.preview-demo-shell .mp85-dashboard .mp85-chart-card{height:auto!important;min-height:330px;padding:16px!important;gap:8px}
+.preview-demo-shell .mp85-dashboard .mp85-chart-card>.relative{min-height:230px;height:230px;flex:1 1 auto!important;position:relative;min-width:0}
+.preview-demo-shell .mp85-dashboard-birthdays{height:auto!important;min-height:0!important;padding:16px!important}
+.preview-demo-shell .mp85-dashboard-birthdays>.overflow-y-auto{max-height:330px;flex:0 1 auto!important;flex-wrap:nowrap!important;overflow-x:hidden}
+.preview-demo-shell .mp85-engagement-card{height:auto!important;min-width:0;max-width:100%;padding:16px!important;align-self:flex-start}
+.preview-demo-shell .mp85-engagement-list{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;gap:8px!important;min-width:0;max-height:360px;overflow-y:auto;overflow-x:hidden;padding:0 2px 2px 0}
+.preview-demo-shell .mp85-engagement-list>div{flex:0 0 auto!important;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.preview-demo-shell .mp85-engagement-list .truncate{white-space:normal!important;text-overflow:unset!important}
+.preview-demo-shell .mp85-engagement-card h4{line-height:1.3;overflow-wrap:anywhere}
+.preview-demo-shell .mp85-dashboard .mp85-audit{margin-top:14px}
+/* Filters, tables and dialog frames; preserve necessary horizontal scroll for data grids. */
+.preview-demo-shell .ebd-people-workspace .people-filter-toolbar>div,.preview-demo-shell .ebd-people-workspace .search-input-wrapper,.preview-demo-shell .ebd-attendance-page .attendance-filter-toolbar{min-width:0!important;max-width:100%}
+.preview-demo-shell .ebd-reports-table-scroll{max-width:100%;overscroll-behavior-x:contain;border-radius:10px;scrollbar-width:thin}
+.preview-demo-shell .ebd-reports-table th{position:sticky;top:0;z-index:2}
+.preview-demo-shell :is(.mp85-comp-dialog,.mp85-dept-dialog,.modal-content){box-sizing:border-box;max-width:calc(100vw - 20px);max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain}
+.preview-demo-shell .mp85-admin-tabs .btn{min-height:44px}
+.preview-demo-shell .mp85-admin-chart,.preview-demo-shell .mp85-admin-week,.preview-demo-shell .mp85-integrity-detail{min-width:0}
+.preview-demo-shell .mp85-comp-empty,.preview-demo-shell .mp85-dept-empty{min-height:0;padding-block:20px}
+.preview-demo-shell.is-dark .mp85-module :is(.glass-card,.card){background:var(--polish-paper)!important;color:var(--polish-ink)!important;border-color:var(--polish-line)!important}
+.preview-demo-shell.is-dark .mp85-module :is(.card,.glass-card) :is(h1,h2,h3,h4){color:var(--polish-ink)!important}
+.preview-demo-shell.is-dark :is(.subtitle,.text-muted){color:var(--polish-muted)!important}
+.preview-demo-shell.is-dark :is(.mp85-admin-head,.mp85-admin-chart,.mp85-admin-week,.mp85-integrity-list article>button,.mp85-call-progress,.mp85-call-service-note){background:var(--polish-soft)!important;color:var(--polish-ink)!important;border-color:var(--polish-line)!important}
+.preview-demo-shell.is-dark :is(.mp85-admin-chart-row strong,.mp85-call-progress strong,.mp85-call-search label,.mp85-integrity-list article>button>b){color:var(--polish-accent)!important}
+.preview-demo-shell.is-dark :is(.mp85-call-progress small,.mp85-call-search small,.mp85-integrity-list article>button small){color:var(--polish-muted)!important}
+.preview-demo-shell.is-dark .preview-demo-mobile-nav .preview-nav-item{color:var(--polish-muted)!important}
+.preview-demo-shell.is-dark .preview-demo-mobile-nav .preview-nav-item.active{background:var(--polish-soft)!important;color:var(--polish-accent)!important}
+@media(max-width:960px){
+ .preview-demo-shell .preview-demo-main{padding-bottom:calc(104px + env(safe-area-inset-bottom));}
+ .preview-demo-shell .preview-demo-mobile-nav{gap:3px;padding-inline:8px}
+ .preview-demo-shell .preview-demo-mobile-nav .preview-nav-item{min-height:56px;font-size:.67rem;padding:5px 1px}
+ .preview-demo-shell .preview-demo-mobile-nav .preview-nav-item span{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:unset;line-height:1.15}
+ .preview-demo-shell .mp85-module .view-header{margin-bottom:14px!important}
+}
+@media(max-width:650px){
+ .preview-demo-shell .mp85-dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .preview-demo-shell .mp85-dashboard-stats>.card{padding:10px!important;gap:7px!important}
+ .preview-demo-shell .mp85-dashboard-stats .avatar{width:32px!important;height:32px!important;flex-basis:32px}
+ .preview-demo-shell .mp85-dashboard-stats .avatar svg{width:18px;height:18px}
+ .preview-demo-shell .mp85-dashboard-stats p{font-size:.7rem}
+ .preview-demo-shell .mp85-module .view-header{align-items:flex-start}
+ .preview-demo-shell .mp85-module :is(.btn,.mp85-comp-button){min-height:44px}
+ .preview-demo-shell .mp85-dashboard .mp85-chart-card{min-height:300px}
+ .preview-demo-shell .mp85-dashboard .mp85-chart-card>.relative{height:210px;min-height:210px}
+ .preview-demo-shell .mp85-engagement-card{flex-basis:100%!important}
+ .preview-demo-shell .mp85-comp-select{min-width:0;max-width:100%}
+ .preview-demo-shell :is(.mp85-admin-tabs,.mp85-birthday-filters,.mp85-missions-filters){gap:6px}
+}
+@media(max-width:360px){.preview-demo-shell .mp85-dashboard-stats .avatar{display:none}.preview-demo-shell .preview-demo-mobile-nav .preview-nav-item{font-size:.61rem}}
+@media(prefers-reduced-motion:reduce){
+ .preview-demo-shell :is(.animate-fade,.mp85-action,.preview-nav-item,.mp85-comp-button,.mp85-dept-card){animation:none!important;transition:none!important}
+}
