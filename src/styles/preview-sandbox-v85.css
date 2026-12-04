@@ -280,3 +280,17 @@
 @media(max-width:800px){.preview-demo-shell .mp85-recent-list{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:390px){.preview-demo-shell .mp85-recent-summary{grid-template-columns:34px minmax(0,1fr) auto;gap:7px}.preview-demo-shell .mp85-recent-symbol{width:34px;height:34px}.preview-demo-shell .mp85-recent-total strong{font-size:1.45rem}.preview-demo-shell .mp85-recent-list li{grid-template-columns:28px minmax(0,1fr)}.preview-demo-shell .mp85-recent-list time{grid-column:2;text-align:left;max-width:none}.preview-demo-shell .mp85-week-row{padding:9px}}
 :root[data-theme=dark] .preview-demo-shell .mp85-recent-panel,:root[data-theme=dark] .preview-demo-shell .mp85-week-card,.preview-demo-shell.is-dark .mp85-recent-panel,.preview-demo-shell.is-dark .mp85-week-card{--dash-ink:#f2e7f8;--dash-muted:#cdbed6;--dash-line:#60466f;--dash-soft:#35263f;--dash-accent:#e1b9f2;--dash-track:#533c60}
+
+
+/* Discreet individual welcome contact; no additional list expansion. */
+.preview-demo-shell .mp85-recent-list li{grid-template-columns:30px minmax(0,1fr) auto}
+.preview-demo-shell .mp85-recent-person .mp85-recent-phone{font-weight:750;color:var(--dash-ink);font-size:.76rem}
+.preview-demo-shell .mp85-recent-person time{text-align:left;max-width:none;font-size:.67rem}
+.preview-demo-shell .mp85-recent-contact{align-self:center;min-width:0}
+.preview-demo-shell .mp85-welcome-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:7px 9px;border:1px solid #b3d9c4;background:#e8f7ee;color:#16643d!important;border-radius:10px;font-size:.73rem;font-weight:750;text-decoration:none;white-space:nowrap;cursor:pointer}
+.preview-demo-shell .mp85-welcome-btn svg{flex-shrink:0}
+.preview-demo-shell .mp85-welcome-btn:disabled{opacity:.55;cursor:not-allowed}
+.preview-demo-shell .mp85-welcome-preview{grid-column:1/-1;min-width:0;overflow-wrap:anywhere;background:var(--dash-soft);border:1px solid var(--dash-line);border-radius:9px;padding:10px;font-size:.78rem;color:var(--dash-ink)}
+.preview-demo-shell .mp85-welcome-preview p{margin:5px 0;line-height:1.45}
+.preview-demo-shell .mp85-welcome-preview small{color:var(--dash-muted)}
+@media(max-width:390px){.preview-demo-shell .mp85-recent-list li{grid-template-columns:28px minmax(0,1fr)}.preview-demo-shell .mp85-recent-contact{grid-column:2;justify-self:start}.preview-demo-shell .mp85-recent-person time{grid-column:auto}}
