@@ -697,7 +697,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
             <ol id="recent-members-list" className="mp85-recent-list" aria-label="Integrantes cadastrados recentemente" hidden={recentPeopleLimit === 0}>
               {visibleRecentPeople.map(person => {
                 const contact = welcomeContact(person.phone);
-                const href = !demoMode ? welcomeWhatsApp(person.phone, person.name) : null;
+                const href = !demoMode ? welcomeWhatsApp(person.phone, person.name, person.gender) : null;
                 const contactable = person.status !== 'Arquivado' && person.status !== 'Inativo';
                 return (
                   <li key={person.id}>
@@ -712,7 +712,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
                         : href && contactable ? <a className="mp85-welcome-btn" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Enviar boas-vindas por WhatsApp para ${person.name}`}><MessageSquare size={16} aria-hidden="true" /><span>WhatsApp</span></a>
                         : <button type="button" className="mp85-welcome-btn" disabled title={contactable ? 'Telefone indisponível' : 'Cadastro inativo ou arquivado'}><MessageSquare size={16} aria-hidden="true" /><span>WhatsApp</span></button>}
                     </div>
-                    {demoMode && welcomePreviewId === person.id && <div className="mp85-welcome-preview" role="status"><strong>Prévia da mensagem</strong><p>{welcomeMessage(person.name)}</p><small>Dados fictícios. Nenhuma mensagem será enviada nesta versão de teste.</small></div>}
+                    {demoMode && welcomePreviewId === person.id && <div className="mp85-welcome-preview" role="status"><strong>Prévia da mensagem</strong><p>{welcomeMessage(person.name, person.gender)}</p><small>Dados fictícios. Nenhuma mensagem será enviada nesta versão de teste.</small></div>}
                   </li>
                 );
               })}
