@@ -1,8 +1,8 @@
-const CACHE_DB_NAME = 'multiplica_plus_cache';
+const CACHE_DB_NAME = 'multiplica_plus_beta85_lab_cache';
 const CACHE_DB_VERSION = 1;
 const STORE_NAME = 'snapshots';
 const SNAPSHOT_KEY = 'app_database';
-const IDB_READY_KEY = 'pm_idb_cache_ready';
+const IDB_READY_KEY = 'pm_beta85_lab_idb_cache_ready';
 
 let openPromise: Promise<IDBDatabase> | null = null;
 let pendingSnapshot: unknown | null = null;

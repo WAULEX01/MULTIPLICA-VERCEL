@@ -390,6 +390,8 @@ export default function App() {
   // NÃO reconstrói/salva o banco inteiro. A cada 5 minutos consolidamos uma única
   // alteração da pessoa, gerando somente uma versão e uma operação na Outbox.
   useEffect(() => {
+    // No automatic activity writes during the initial read-only laboratory phase.
+    return;
     if (!session?.personId || !versionSyncReady || !isCurrentDataGenerationActive()) return;
 
     type ActivityHeartbeat = {
@@ -1843,19 +1845,6 @@ export default function App() {
 
   const resetAllData = async () => {
     alert('Laboratório 8.5: redefinição bloqueada.');
-    return;
-    if (!db) return;
-    if (window.confirm('Atenção: Isso limpará todo o histórico de presenças, contatos pastorais e cadastros locais. Deseja continuar?')) {
-      const resetDB: AppDatabase = {
-        people: db.people.filter(p => p.role !== 'Membro'), // Keep staff/leaders
-        departments: db.departments,
-        attendances: [],
-        goals: db.goals,
-        pastoralLogs: []
-      };
-      updateDatabase(resetDB);
-      alert('Dados redefinidos com sucesso.');
-    }
   };
 
   if (!db) {
