@@ -53,3 +53,6 @@ O painel do usuário mostra o novo projeto `multiplica-plus-85-lab`, sem reposit
 
 ## Consulta real inicial isolada
 Nova rota `/?consulta=real` separada do aplicativo legado, usando somente `mp85_real_readonly` no projeto de teste. A projeção contém nomes/departamentos/status, departamentos, chamadas com totais e agenda; exclui senhas, telefones, endereços, datas de nascimento e notas pastorais. Autorização individual existente, sessão em memória por até 15 minutos, sem IndexedDB, localStorage, exportação ou ações de escrita. Não é a integração completa das telas nem sincronização em tempo real. A migração foi aplicada somente na cópia de homologação; o banco oficial não sofreu alterações.
+
+### Correção da validação de privacidade
+A primeira execução passou pela compilação, autenticação simulada, consulta e verificação de armazenamento, mas a auditoria de rede identificou uma solicitação de fonte externa herdada do CSS do laboratório. As folhas de estilo do laboratório foram movidas para carregamento dinâmico exclusivamente nessa área. A consulta restrita usa fontes do sistema e CSS próprio; o teste continua exigindo zero destinos externos não autorizados.

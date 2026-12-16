@@ -1,16 +1,5 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
-import './styles/multiplica-typeui.css'
-import './styles/v823-production-layout.css'
-import './styles/mobile-performance-v823.css'
-import './styles/desktop-performance-v823.css'
-import './styles/professor-plus-skin-v823.css'
-import './styles/aurora-v85-preview.css'
-import './styles/portal-ebd-inspired-v85.css'
-import './styles/ebd-portal-structure-v85.css'
-import './styles/ebd-phase3-radar-reports-v85.css'
-import './styles/beta-layout-v85.css'
 import { isBetaLabOrigin } from './services/betaLabConfig'
 
 // Refuse to mount the application or access storage at any non-lab origin.
@@ -20,7 +9,7 @@ if (!isBetaLabOrigin(window.location.hostname)) {
 } else if (new URLSearchParams(window.location.search).get('consulta') === 'real') {
   void import('./views/RealReadOnlyView').then(({RealReadOnlyView}) => root.render(<StrictMode><RealReadOnlyView /></StrictMode>)).catch(()=>root.render(<main role="alert">Consulta de homologação indisponível.</main>));
 } else {
-  void import('./App.tsx').then(({ default: App }) => {
+  void import('./labStyles').then(() => import('./App.tsx')).then(({ default: App }) => {
     void import('./mobileUxEnhancements.ts');
     void import('./mobileSectionNavigator.ts');
     root.render(<StrictMode><App /></StrictMode>);
