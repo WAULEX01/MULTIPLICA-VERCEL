@@ -1,12 +1,12 @@
-export const APP_VERSION = 'v8.4.0';
+export const APP_VERSION = 'v8.5.0';
 // A versão exibida tem apenas dois componentes; a revisão interna permite
 // que o PWA reconheça atualizações mesmo após a release v8.3.
-export const APP_VERSION_LABEL = 'VERSÃO 8.4';
+export const APP_VERSION_LABEL = 'VERSÃO 8.5 • LABORATÓRIO';
 export function formatAppVersionLabel(version: string = APP_VERSION): string {
   return `VERSÃO ${version.replace(/^v/i, '').split('.').slice(0, 2).join('.')}`;
 }
 export const SCHEMA_VERSION = 11;
-export const DATA_GENERATION = 'supabase-master-v800-20260822';
+export const DATA_GENERATION = 'beta85-lab-bbhqzjghgcvxftfhdvdy';
 
 export const DATA_GENERATION_KEY = 'pm_data_generation';
 export const PENDING_GENERATION_KEY = 'pm_pending_data_generation';

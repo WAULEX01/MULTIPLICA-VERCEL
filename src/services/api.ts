@@ -1,7 +1,7 @@
 // Multiplica Plus 8.1 — Supabase adapter.
 // Mantém a mesma interface usada pelas views da v7.8.6 para preservar o layout.
 import { APP_VERSION, DATA_GENERATION, SCHEMA_VERSION, getOrCreateDeviceId } from './release';
-import { assertSessionToken, getMultiplicaSessionToken, isSupabaseConfigured, subscribeToRevisionSignal, supabase } from './supabase';
+import { assertSessionToken, getMultiplicaSessionToken, isSupabaseConfigured, subscribeToRevisionSignal, supabase, openBetaLab, closeBetaLab } from './supabase';
 
 // Compatibilidade temporária com imports antigos. A v8 NÃO usa chave compartilhada de API.
 export const API_KEY = '';
@@ -20,7 +20,12 @@ export interface PatchPushOperation {
 }
 
 const rpc = async <T = any>(fn: string, args: Record<string, any>): Promise<T> => {
-  const { data, error } = await supabase.rpc(fn, args);
+  const actions: Record<string,string> = {
+    mp_get_snapshot:'snapshot', mp_pull_changes:'pull', mp_get_activity_logs:'activity',
+    mp_switch_department:'switch', mp_logout:'logout', mp_sync_push:'push',
+  };
+  if (!actions[fn]) throw new Error('BETA_RPC_BLOCKED');
+  const { data, error } = await supabase.rpc('mp85_lab_rpc', { p_action: actions[fn], p_payload: args });
   if (error) throw new Error(error.message || `Falha em ${fn}`);
   if ((data as any)?.error) throw new Error((data as any).error);
   return data as T;
@@ -28,18 +33,8 @@ const rpc = async <T = any>(fn: string, args: Record<string, any>): Promise<T> =
 
 export async function apiLogin(username: string, password: string) {
   if (!isSupabaseConfigured()) throw new Error('SUPABASE_NOT_CONFIGURED');
-  const result = await rpc<any>('mp_login', { p_username: username, p_password: password });
-  if (!result?.ok) return null;
-  return {
-    code: result.code,
-    role: result.role,
-    name: result.name,
-    department: result.department || undefined,
-    personId: result.personId,
-    sessionToken: result.sessionToken,
-  };
+  return openBetaLab(username, password);
 }
-
 
 export async function apiSwitchDepartment(department?: string) {
   return rpc<any>('mp_switch_department', {
@@ -50,8 +45,8 @@ export async function apiSwitchDepartment(department?: string) {
 
 export async function apiLogout() {
   const token = getMultiplicaSessionToken();
-  if (!token) return;
-  try { await rpc('mp_logout', { p_session_token: token }); } catch {}
+  try { if (token) await rpc('mp_logout', { p_session_token: token }); } catch {}
+  finally { await closeBetaLab(); }
 }
 
 export async function apiGetData(_sinceRevision?: number) {

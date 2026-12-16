@@ -11,26 +11,16 @@ import './styles/portal-ebd-inspired-v85.css'
 import './styles/ebd-portal-structure-v85.css'
 import './styles/ebd-phase3-radar-reports-v85.css'
 import './styles/beta-layout-v85.css'
-import './mobileUxEnhancements.ts'
-import './mobileSectionNavigator.ts'
-import App from './App.tsx'
+import { isBetaLabOrigin } from './services/betaLabConfig'
 
-// Aplica o tema salvo (dia/noite) antes do React montar, evitando flash de tema errado
-(function applySavedTheme() {
-  try {
-    const saved = localStorage.getItem('theme');
-    if (saved === 'dark') {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
-  } catch (e) {
-    // localStorage indisponível — mantém o tema claro padrão
-  }
-})();
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// Refuse to mount the application or access storage at any non-lab origin.
+const root = createRoot(document.getElementById('root')!);
+if (!isBetaLabOrigin(window.location.hostname)) {
+  root.render(<main style={{ padding: '2rem', maxWidth: 540, margin: 'auto' }}><h1>Multiplica Plus 8.5 Beta</h1><p>Ambiente isolado: endereço ainda não autorizado para homologação. A versão oficial permanece independente.</p></main>);
+} else {
+  void import('./App.tsx').then(({ default: App }) => {
+    void import('./mobileUxEnhancements.ts');
+    void import('./mobileSectionNavigator.ts');
+    root.render(<StrictMode><App /></StrictMode>);
+  }).catch(() => root.render(<main role="alert">Não foi possível iniciar o laboratório 8.5.</main>));
+}

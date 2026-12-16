@@ -188,25 +188,11 @@ export default function App() {
     isCurrentDataGenerationActive()
       ? null
       : navigator.onLine
-        ? { kind: 'checking', text: 'Baixando o banco oficial do Supabase…' }
+        ? { kind: 'checking', text: 'Baixando o banco fictício de homologação…' }
         : { kind: 'warning', text: `Primeiro acesso à ${APP_VERSION}: conecte este aparelho à internet.` }
   );
-  const [session, setSession] = useState<UserSession | null>(() => {
-    try {
-      const saved = localStorage.getItem('multiplica_plus_session');
-      if (!saved) return null;
-      const parsed = JSON.parse(saved);
-      // Sessões da 7.x não são reaproveitadas: a 8.0 exige token individual emitido pelo Supabase.
-      if (!parsed?.sessionToken) {
-        localStorage.removeItem('multiplica_plus_session');
-        return null;
-      }
-      return parsed;
-    } catch {
-      localStorage.removeItem('multiplica_plus_session');
-      return null;
-    }
-  });
+  // Lab sessions are never restored from storage; a new sign-in is required.
+  const [session, setSession] = useState<UserSession | null>(null);
   const [currentView, setCurrentView] = useState<string>('inicio');
   const [targetDepartmentFilter, setTargetDepartmentFilter] = useState<string | undefined>(undefined);
   const [showAddMenu, setShowAddMenu] = useState(false);
@@ -259,6 +245,11 @@ export default function App() {
   // ⚠️ SISTEMA DE SINCRONIZAÇÃO FINALIZADO v5.8.0 — Não alterar sem autorização do Pastor Wagner
   const updateDatabase = async (newDB: AppDatabase, isInteraction = true, skipPush = false, logAction?: string) => {
     if (!newDB) return;
+    // Initial lab phase: no business writes or automatic mutations may reach the outbox.
+    if (!skipPush) {
+      if (isInteraction) setVersionNotice({kind:'warning',text:'Laboratório 8.5: somente consulta nesta etapa.'});
+      return;
+    }
     if (!isCurrentDataGenerationActive()) {
       console.warn('[Generation] Alteração bloqueada antes do primeiro snapshot oficial');
       return;
@@ -915,7 +906,7 @@ export default function App() {
         // O Supabase/Vercel controla CORS e origem; previews da Vercel são aceitos.
         const firstActivation = !isCurrentDataGenerationActive();
         if (firstActivation) {
-          setVersionNotice({ kind: 'updating', text: 'Baixando uma vez o banco oficial do Supabase…' });
+          setVersionNotice({ kind: 'updating', text: 'Baixando uma vez o banco fictício de homologação…' });
           const confirmedCloud = await apiGetData();
           if (cancelled) return;
           if (confirmedCloud.appVersion && isVersionNewer(confirmedCloud.appVersion, APP_VERSION)) {
@@ -926,7 +917,7 @@ export default function App() {
           if (!Array.isArray(confirmedCloud.people) || !Array.isArray(confirmedCloud.attendances)) {
             throw new Error('Snapshot incompleto recebido do Supabase');
           }
-          setVersionNotice({ kind: 'syncing', text: 'Validando e aplicando o banco oficial do Supabase…' });
+          setVersionNotice({ kind: 'syncing', text: 'Validando e aplicando o banco fictício de homologação…' });
           const canonicalDb = applyPendingSyncOverlay(cloudPayloadToDatabase(confirmedCloud));
           saveDB(canonicalDb);
           activateCurrentDataGeneration(Number(confirmedCloud.server_revision || 0));
@@ -968,7 +959,7 @@ export default function App() {
           try { localStorage.setItem('pm_last_synced_at', syncedAt); } catch {}
           console.log('[Outbox] Patches confirmados e delta canônico do Supabase aplicado');
           // Aviso de conclusão aparece e some sozinho em ~2,5s (não fica preso)
-          flashNotice('ready', 'Banco oficial do Supabase aplicado com sucesso', 2500);
+          flashNotice('ready', 'Banco fictício de homologação aplicado com sucesso', 2500);
         } else {
           // Em aparelhos já ativados, não baixa novamente o banco inteiro. A
           // Outbox e o polling incremental assumem a partir do cursor salvo.
@@ -983,7 +974,7 @@ export default function App() {
           // sincronizados em tempo real) convergem sozinhos com o Supabase. Nenhum
           // usuário precisa clicar em "Forçar Download (Pull)".
           if (false && localStorage.getItem(AUTO_RECONCILE_KEY) !== AUTO_RECONCILE_VALUE) {
-            setVersionNotice({ kind: 'syncing', text: 'Conferindo uma vez o banco oficial do Supabase…' });
+            setVersionNotice({ kind: 'syncing', text: 'Conferindo uma vez o banco fictício de homologação…' });
             // 1) Envia pendências offline primeiro (não perde edições legítimas)
             if (getSyncQueue().length > 0) {
               try { await runPendingPushRef.current(); } catch {}
@@ -1074,7 +1065,7 @@ export default function App() {
         if (pendingActivation) {
           setVersionNotice({
             kind: 'warning',
-            text: `Aguardando o banco oficial do Supabase. Nenhum dado antigo será enviado; nova tentativa em ${Math.ceil(retryDelay / 1000)}s…`,
+            text: `Aguardando o banco fictício de homologação. Nenhum dado antigo será enviado; nova tentativa em ${Math.ceil(retryDelay / 1000)}s…`,
           });
         } else {
           setVersionNotice(null);
@@ -1832,39 +1823,10 @@ export default function App() {
   };
 
   const handleLogin = (userSession: UserSession) => {
+    // No legacy token in localStorage; the adapter keeps the test credentials in memory.
     setSession(userSession);
     localStorage.setItem('multiplica_plus_session', JSON.stringify(userSession));
     setCurrentView('dashboard');
-
-    if (!dbRef.current) return;
-
-    // Registrar log de auditoria para o login
-    const logEntry: ActivityLog = {
-      id: 'log-login-' + generateUUID(),
-      recordedBy: userSession.personId,
-      recordedByName: userSession.name,
-      recordedByRole: userSession.role,
-      action: 'Realizou login',
-      details: `O usuário ${userSession.name} realizou login no sistema.`,
-      timestamp: new Date().toISOString()
-    };
-
-    // Incrementar o loginCount do usuário
-    const updatedPeople = dbRef.current.people.map(p => {
-      if (p.id === userSession.personId) {
-        return {
-          ...p,
-          loginCount: (p.loginCount || 0) + 1,
-          version: (p.version || 0) + 1,
-          updatedAt: new Date().toISOString(),
-          updatedBy: userSession.personId
-        };
-      }
-      return p;
-    });
-
-    const newLogs = [logEntry, ...(dbRef.current.activityLogs || [])];
-    updateDatabase({ ...dbRef.current, people: updatedPeople, activityLogs: newLogs }, false);
   };
   const renderSyncIndicator = () => {
     // Bolinha de status: 🔴 offline | 🟠 sincronizando | 🟢 sincronizado
@@ -1880,6 +1842,8 @@ export default function App() {
   };
 
   const resetAllData = async () => {
+    alert('Laboratório 8.5: redefinição bloqueada.');
+    return;
     if (!db) return;
     if (window.confirm('Atenção: Isso limpará todo o histórico de presenças, contatos pastorais e cadastros locais. Deseja continuar?')) {
       const resetDB: AppDatabase = {
@@ -1925,7 +1889,7 @@ export default function App() {
             : <CloudOff size={34} aria-hidden="true" style={{ color: '#f59e0b', marginBottom: '0.8rem' }} />}
           <h1 style={{ fontSize: '1.3rem', margin: '0 0 0.55rem' }}>Atualização segura {APP_VERSION}</h1>
           <p style={{ margin: 0, color: 'rgba(255,255,255,0.8)', lineHeight: 1.6 }}>
-            {versionNotice?.text || 'Preparando o banco oficial do Supabase.'}
+            {versionNotice?.text || 'Preparando o banco fictício de homologação.'}
           </p>
           <p style={{ margin: '1rem 0 0', fontSize: '0.78rem', color: 'rgba(255,255,255,0.58)' }}>
             {isOnline
@@ -1951,7 +1915,7 @@ export default function App() {
           <RefreshCw size={30} aria-hidden="true" style={{ color: '#f59e0b', animation: 'spin 1.2s linear infinite', marginBottom: '0.75rem' }} />
           <h1 style={{ fontSize: '1.25rem', margin: '0 0 0.5rem' }}>Validando o banco do Supabase</h1>
           <p style={{ margin: '0 0 1rem', color: 'rgba(255,255,255,0.76)', lineHeight: 1.55 }}>
-            Enviando pendências e carregando o snapshot oficial do Supabase antes de abrir as telas.
+            Enviando pendências e carregando o snapshot do laboratório antes de abrir as telas.
           </p>
           <div style={{ display: 'flex', gap: '0.65rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             <button className="btn btn-primary btn-small" onClick={() => loadFromServerRef.current?.()}>
@@ -2051,9 +2015,9 @@ export default function App() {
       if (loadFromServerRef.current) await loadFromServerRef.current();
       return;
     }
-    if (!window.confirm('Enviar somente as alterações identificadas na fila offline e depois baixar o banco oficial do Supabase?')) return;
+    if (!window.confirm('Enviar somente as alterações identificadas na fila offline e depois baixar o banco fictício de homologação?')) return;
     await runPendingPush();
-    if (getSyncQueue().length === 0) alert('Pendências confirmadas. O snapshot oficial do Supabase foi aplicado.');
+    if (getSyncQueue().length === 0) alert('Pendências confirmadas. O snapshot do laboratório foi aplicado.');
   };
 
 

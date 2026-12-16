@@ -68,21 +68,21 @@ export const LoginView: React.FC<LoginViewProps> = ({ db: _db, onLogin }) => {
               />
             </div>
             <h3>Acesse sua Conta</h3>
-            <p>Gerenciamento e discipulado de membros da IEAD-JK</p>
+            <p>Ambiente privado de teste — dados fictícios, somente consulta</p>
           </div>
 
           <form onSubmit={handleSubmit}>
             <div className="form-group" style={{ textAlign: 'left' }}>
-              <label htmlFor="login-username">Nome de Usuário</label>
+              <label htmlFor="login-username">E-mail de homologação</label>
               <div style={{ position: 'relative' }}>
                 <input
                   id="login-username"
-                  type="text"
+                  type="email"
                   className="form-control"
-                  placeholder="Ex: PASTOR_WAGNER"
+                  placeholder="E-mail autorizado no banco de teste"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  style={{ paddingLeft: '2.75rem', textTransform: 'uppercase' }}
+                  style={{ paddingLeft: '2.75rem', textTransform: 'none' }}
                   required
                 />
                 <KeyRound
@@ -105,7 +105,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ db: _db, onLogin }) => {
                   id="login-password"
                   type="password"
                   className="form-control"
-                  placeholder="Digite sua senha"
+                  placeholder="Senha exclusiva da conta de teste"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   style={{ paddingLeft: '2.75rem' }}
