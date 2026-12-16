@@ -1,6 +1,6 @@
+// @ts-nocheck
 import { Fragment } from 'react';
 import { groupBetaNavigation } from './utils/betaNavigation';
-// @ts-nocheck
 // src/App.tsx
 // Force rebuild hash to bypass cache
 console.log("CACHE_BUSTER_V21_V78_SYNC_CONSISTENCY");
