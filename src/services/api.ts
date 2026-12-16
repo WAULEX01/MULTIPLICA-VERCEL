@@ -6,6 +6,9 @@ import { assertSessionToken, getMultiplicaSessionToken, isSupabaseConfigured, su
 // Compatibilidade temporária com imports antigos. A v8 NÃO usa chave compartilhada de API.
 export const API_KEY = '';
 
+// Hard fail before every Vercel/Supabase endpoint in this DEMO branch.
+function assertPreviewOffline(): void { throw new Error('PREVIEW_DEMO_API_DISABLED'); }
+
 export interface PatchPushOperation {
   id: string;
   type: string;
@@ -19,6 +22,7 @@ export interface PatchPushOperation {
 }
 
 const rpc = async <T = any>(fn: string, args: Record<string, any>): Promise<T> => {
+  assertPreviewOffline();
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw new Error(error.message || `Falha em ${fn}`);
   if ((data as any)?.error) throw new Error((data as any).error);
@@ -142,6 +146,7 @@ export async function apiSaveChurchEvents(items: any[]) { return saveBatch('even
 export async function apiSaveActivityLogs(items: any[]) { return saveBatch('activityLogs', items); }
 
 export async function apiUploadMedia(file: File, mediaType: 'image' | 'video'): Promise<{ url: string; type: string }> {
+  assertPreviewOffline();
   const functionUrl = import.meta.env.VITE_SUPABASE_MEDIA_FUNCTION_URL || '';
   if (!functionUrl) throw new Error('Upload de mídia ainda não configurado no ambiente Supabase.');
   const form = new FormData();
@@ -216,6 +221,7 @@ export const SYNC_QUEUE_SAVERS: Record<string, (items: any[]) => Promise<any>> =
 const calendarFunctionUrl = () => import.meta.env.VITE_SUPABASE_CALENDAR_FUNCTION_URL || '';
 
 export async function apiGetCalendarSettings() {
+  assertPreviewOffline();
   const base = calendarFunctionUrl();
   if (!base) return { status: 'success', settings: { googleCalendarUrl: '' } };
   const url = new URL(base);
@@ -228,6 +234,7 @@ export async function apiGetCalendarSettings() {
 }
 
 export async function apiSaveCalendarSettings(googleCalendarUrl: string) {
+  assertPreviewOffline();
   const base = calendarFunctionUrl();
   if (!base) throw new Error('Integração de agenda ainda não configurada no Supabase.');
   const url = new URL(base);
@@ -243,6 +250,7 @@ export async function apiSaveCalendarSettings(googleCalendarUrl: string) {
 }
 
 export async function apiProxyIcs() {
+  assertPreviewOffline();
   const base = calendarFunctionUrl();
   if (!base) throw new Error('Integração de agenda ainda não configurada no Supabase.');
   const url = new URL(base);
