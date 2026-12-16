@@ -1,0 +1,27 @@
+/* Beta: visual bridge for original 8.4 DOM. No action or permission is changed. */
+.ebd-portal-home .power-home-hero {
+  border-radius:24px!important;
+  padding:clamp(18px,3vw,36px)!important;
+}
+.ebd-portal-home .power-overview-grid { gap:14px!important; }
+.ebd-portal-home .power-stats-grid { gap:12px!important; }
+.ebd-portal-home .power-stat { border-radius:16px!important; min-width:0; }
+.ebd-portal-home .power-action-grid { gap:12px!important; }
+.ebd-portal-home .power-action-card { border-radius:16px!important; min-height:108px; }
+.mp85-dashboard .mp85-dashboard-stats {
+  display:grid!important;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))!important;
+  gap:12px!important;
+}
+.mp85-dashboard .mp85-dashboard-stats>.card { min-width:0; min-height:90px; }
+.ebd-attendance-page,.ebd-people-page,.ebd-radar-page,.ebd-reports-page { min-width:0; max-width:1480px; margin-inline:auto; }
+.ebd-attendance-page .attendance-grid { gap:12px; }
+.ebd-attendance-page .attendance-card { border-radius:14px; min-height:60px; }
+.ebd-reports-page .custom-table th,.ebd-reports-page .custom-table td { overflow-wrap:normal; }
+@media(max-width:767px){
+  .ebd-portal-home .power-action-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .mp85-dashboard .mp85-dashboard-stats { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+  .ebd-attendance-page .attendance-grid { grid-template-columns:minmax(0,1fr); }
+  .ebd-portal-home .power-action-card { min-height:100px; }
+}
+@media(max-width:360px){.mp85-dashboard .mp85-dashboard-stats{grid-template-columns:minmax(0,1fr)!important;}}

@@ -659,7 +659,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
   const growthDatalabelsPlugins = useMemo(() => [growthDatalabelsPlugin], [growthDatalabelsPlugin]);
 
   return (
-    <div className="page-container animate-fade">
+    <div className="page-container animate-fade mp85-dashboard">
       {/* TypeUI: improved heading hierarchy */}
       <div className="view-header mb-8">
         <div>
@@ -732,7 +732,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
       </section>
 
       {/* TypeUI: stats cards with consistent spacing */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8 mp85-dashboard-stats">
         {/* Total de Membros */}
         <div className="card card-elevated flex items-center gap-5 p-6">
           <div className="avatar avatar-lg bg-primary/10 text-primary flex items-center justify-center">

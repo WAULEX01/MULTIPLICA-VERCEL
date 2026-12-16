@@ -192,8 +192,8 @@ export const RadarView: React.FC<RadarViewProps> = ({ db, session, onUpdatePasto
   };
 
   return (
-    <div className="animate-fade">
-      <div className="view-header">
+    <div className="animate-fade ebd-radar-page">
+      <div className="view-header ebd-radar-heading">
         <div>
           <h2>Radar Inteligente</h2>
           <p className="subtitle">Identificação automatizada de ausências e sugestões de resgate pastoral</p>
@@ -279,7 +279,7 @@ export const RadarView: React.FC<RadarViewProps> = ({ db, session, onUpdatePasto
 
       {/* Radar Alert List */}
       <div className="glass-card radar-list-panel">
-          <div className="search-bar-container">
+          <div className="search-bar-container ebd-radar-toolbar">
             <div className="search-input-wrapper">
               <input
                 type="text"
@@ -369,7 +369,7 @@ export const RadarView: React.FC<RadarViewProps> = ({ db, session, onUpdatePasto
               return (
                 <div
                   key={person.id}
-                  className="radar-alert-card"
+                  className="radar-alert-card ebd-radar-person-card"
                   style={{
                     borderLeftColor: alertColor,
                     background: isContacted ? 'rgba(22, 163, 74, 0.13)' : alertBg,

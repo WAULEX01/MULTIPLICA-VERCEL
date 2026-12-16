@@ -546,8 +546,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
   const gridHistory = [...filteredHistory].reverse();
 
   return (
-    <div className="animate-fade">
-      <div className="view-header" style={{ marginBottom: '1.5rem' }}>
+    <div className="animate-fade ebd-attendance-page">
+      <div className="view-header ebd-attendance-heading" style={{ marginBottom: '1.5rem' }}>
         <div>
           <h2>Frequência & Chamadas</h2>
           <p className="subtitle">Gerencie a presença dos membros e consulte o histórico de cultos anteriores</p>
@@ -892,7 +892,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
 
               {/* ── Member list ── */}
               {activeList.length > 0 ? (
-                <div className="attendance-grid">
+                <div className="attendance-grid ebd-attendance-list">
                   {activeList.map(p => {
                     const isPresent = presentIds.includes(p.id);
                     return (

@@ -212,7 +212,7 @@ export const InicioView: React.FC<InicioViewProps> = ({ db, session, onNavigate,
   };
 
   return (
-    <div className="page-container power-home">
+    <div className="page-container power-home ebd-portal-home">
       <section className="power-home-hero section-gap" aria-labelledby="inicio-title">
         <div className="power-eyebrow">IEAD JOTA / PAINEL MINISTERIAL</div>
         <div className="view-header power-home-heading">

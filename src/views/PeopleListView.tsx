@@ -806,8 +806,8 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
   };
 
   return (
-    <div className="animate-fade">
-      <div className="view-header">
+    <div className="animate-fade ebd-people-page">
+      <div className="view-header ebd-people-heading">
         <div>
           <h2>Membros & Liderança</h2>
           <p className="subtitle">Gestão geral de participantes, líderes e equipes da IEAD-JK</p>

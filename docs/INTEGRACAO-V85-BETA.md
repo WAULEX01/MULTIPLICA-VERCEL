@@ -18,3 +18,6 @@ Base funcional: main e0bb71be04ca5dbf562f245535d62940165f87fa. A referência ofi
 
 ## Barreira de gravação — fase inicial
 Proteção preliminar na Beta: bloqueia tombstones, exclusões, substituição/remoção de presença, alterações sem versão-base e lotes anormais antes da atualização local e novamente antes do RPC. Conflitos não são automaticamente rebaseados. A fila não é apagada por esse bloqueio. Endpoints herdados de mídia/agenda desativados. Limites provisórios: 30 operações por lote, 3 pessoas, 1 departamento, 1 chamada. Não constituem prova de segurança do servidor; a lógica de confirmação explícita individual, revisão de conflito, testes de concorrência/ACK, isolamento do servidor e autenticação ainda são necessários. A Beta continua sem rede e com publicação bloqueada.
+
+## Segunda etapa visual
+Três folhas de estilo EBD da demonstração foram transportadas e uma ponte CSS para a estrutura 8.4 foi adicionada. Seis telas recebem exclusivamente classes adicionais (Início, Painel, Chamadas, Pessoas, Radar e Relatórios). A reversão dessas classes reproduz exatamente o arquivo anterior, sem trocar handlers, filtros, permissões ou fórmulas. Ainda falta validar visualmente, migrar componentes de apresentação adicionais, testar e liberar a publicação em origem separada. A barreira de publicação e o adaptador offline permanecem ativos.

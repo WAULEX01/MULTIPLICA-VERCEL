@@ -195,15 +195,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
   };
 
   return (
-    <div className="animate-fade">
-      <div className="view-header">
+    <div className="animate-fade ebd-reports-page">
+      <div className="view-header ebd-reports-heading">
         <div>
           <h2>Relatórios & Planilhas</h2>
           <p className="subtitle">Consolidação de frequência de membros e ferramentas de exportação</p>
         </div>
       </div>
 
-      <div className="responsive-split split-14-06">
+      <div className="responsive-split split-14-06 ebd-reports-layout">
         {/* Visualização Prévia */}
         <div className="glass-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -241,7 +241,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
 
           <div style={{ overflowX: 'auto', maxHeight: '350px', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
             {reportData.length > 0 ? (
-              <table className="custom-table" style={{ fontSize: '0.85rem', minWidth: '580px' }}>
+              <table className="custom-table ebd-reports-table" style={{ fontSize: '0.85rem', minWidth: '580px' }}>
                 <thead>
                   <tr>
                     <th>Nome</th>
@@ -386,7 +386,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
               ).sort((a, b) => a.date.localeCompare(b.date));
 
               return redemptionPeople.length > 0 ? (
-                <table className="custom-table" style={{ fontSize: '0.85rem', minWidth: '700px' }}>
+                <table className="custom-table ebd-reports-table" style={{ fontSize: '0.85rem', minWidth: '700px' }}>
                   <thead>
                     <tr>
                       <th>Nome</th>
@@ -546,7 +546,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
 
         <div style={{ overflowX: 'auto', maxHeight: '300px', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {filteredAbsentees.length > 0 ? (
-            <table className="custom-table" style={{ fontSize: '0.85rem', minWidth: '520px' }}>
+            <table className="custom-table ebd-reports-table" style={{ fontSize: '0.85rem', minWidth: '520px' }}>
               <thead>
                 <tr>
                   <th>Nome</th>
