@@ -1,0 +1,55 @@
+name: Beta 8.5 - compilação isolada
+on:
+  push:
+    branches:
+      - 'integracao/v8.5-beta'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: multiplica-beta85-validation
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/integracao/v8.5-beta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirmar isolamento antes de instalar dependências
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const config = JSON.parse(fs.readFileSync('vercel.json','utf8'));
+          assert.equal(config.git.deploymentEnabled,false);
+          assert.ok(config.buildCommand.includes('process.exit(1)'));
+          const adapter=fs.readFileSync('src/services/supabase.ts','utf8');
+          assert.ok(adapter.includes('BETA_TEST_URL'));
+          assert.ok(!adapter.includes('qaaijdopbuhcfsuvtaew'));
+          assert.ok(!adapter.includes('import.meta.env'));
+          const origin=fs.readFileSync('src/services/betaLabConfig.ts','utf8');
+          assert.ok(origin.includes('https://bbhqzjghgcvxftfhdvdy.supabase.co'));
+          assert.ok(!origin.includes('qaaijdopbuhcfsuvtaew'));
+          console.log('Isolamento confirmado; nenhum deploy ou credencial de produção.');
+          NODE
+      - name: Instalar dependências (lockfile quando disponível)
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+      - name: Testes de prebuild, TypeScript e Vite
+        run: npm run build
+      - name: Conferir saída local (sem publicar)
+        run: |
+          test -f dist/index.html
+          test -f dist/version.json
+          node -e "const v=require('./dist/version.json'); if(v.appVersion !== 'v8.5.0' || v.dataGeneration !== 'beta85-lab-bbhqzjghgcvxftfhdvdy') process.exit(1)"
+          echo 'Compilação do laboratório concluída; sem implantação.'
