@@ -42,5 +42,7 @@ jobs:
           fi
       - name: Suite original e build
         run: npm run build
+      - name: Validar fonte do portal e contrato de acesso
+        run: npx vitest run tests/originalPortalSource.test.ts --config vitest.config.ts
       - name: Laboratorio HTTP e fila local
         run: npm run test:lab-http

@@ -20,3 +20,9 @@ Autorização integral do responsável em 16/12/2026. Escopo: desenvolver, testa
 10. Publicar somente pacote estático auditado no projeto separado. A conexão de produção depende de comprovar compatibilidade, autorização e ausência de impacto; parar se exigir alterações no oficial. Não promover/alterar a 8.4.
 ## Decisões e bloqueios
 A autorização permite ajustes dentro deste escopo, não desbloqueia acesso a serviços externos nem autoriza custos. Nenhuma etapa pode ser considerada aprovada se seus testes falharem. Não é uma tarefa assíncrona: retomar deste arquivo em cada execução, sem repetir perguntas de escopo. Manter registro de commits, testes e pendências.
+
+## Registro de execução — 16/12/2026
+- Baseline 2a2f73c: CI 49808957173 aprovada. 77 testes Vitest em 8 arquivos, build TypeScript/Vite aprovado, 11 testes HTTP/fila aprovados e 1 teste SQL/HTTP integrado ignorado. Não é certificação de banco, navegador ou aparelhos. Dependência transitiva glob depreciada; revisar antes de liberação.
+- Fase 3: extração da fonte demonstrativa para DemoPortalSource, sem alterar JSX das 17 rotas ou CSS. Reset de cenário passa a atualizar dados, responsáveis e follow-ups atomicamente em memória. A fonte continua exclusivamente fictícia.
+- Fase 4 (rascunho): portalAccess estabelece interseção entre identidade autenticada e grants explícitos. Não autentica nem autoriza servidor; ainda não está ligado ao demo. Nega novos papéis sem contrato validado; não substitui a política oficial.
+- Próximos gates: CI dos novos testes, regressão em navegador, definir contrato e validar autorização real do gateway; não hidratar a interface com a projeção parcial anterior (faltam presenças nominais, campos necessários e vários módulos). Nenhum banco ou deploy alterado.
