@@ -2487,6 +2487,7 @@ export default function App() {
 
       {/* 3. Main View Area */}
       <main id="main-content" className="main-content" tabIndex={-1}>
+        <div role="status" style={{background:"#f5eafb",color:"#5d2469",border:"1px solid #e3cce9",borderRadius:12,padding:"10px 14px",margin:"10px 0",fontSize:13,fontWeight:700}}>LABORATÓRIO 8.5 • Dados fictícios • Somente consulta • Sem conexão com o banco oficial</div>
         {/* Recuperação individual: somente a sessão real do Jhonatan. Não altera a sincronização. */}
         {session && (session.personId === 'p_jhonatan' || (!session.personId && session.code.toUpperCase() === 'MULT_JHONATAN')) && session.department === 'Novo Alvorecer (Jovens)' && session.role === 'Líder' && (
           <div className="glass-card" style={{ marginBottom: '1rem', borderLeft: '4px solid #176448' }}>

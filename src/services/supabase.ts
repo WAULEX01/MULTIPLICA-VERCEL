@@ -8,7 +8,7 @@ export const isSupabaseConfigured = () => typeof window !== 'undefined' && isBet
 const guardedFetch: typeof fetch = async (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   if (!isSupabaseConfigured() || !isBetaLabRequest(url)) throw new Error('BETA_NETWORK_BLOCKED');
-  return globalThis.fetch(input, init);
+  return globalThis.fetch(input, { ...init, redirect: 'error' });
 };
 export const supabase = createClient(BETA_TEST_URL, TEST_PUBLISHABLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
