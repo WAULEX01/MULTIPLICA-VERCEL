@@ -62,3 +62,12 @@ jobs:
           npx vite preview --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/beta-preview.log" 2>&1 &
           for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           BETA_PLAYWRIGHT_MODULE="$RUNNER_TEMP/beta-browser/node_modules/playwright/index.mjs" node tests/browser/beta85-smoke.mjs
+      - name: Preparar pacote estático separado após todos os testes
+        run: node scripts/package-beta85-static.mjs
+      - name: Disponibilizar pacote de homologação local
+        uses: actions/upload-artifact@v4
+        with:
+          name: multiplica-plus-85-homologacao-local
+          path: beta85-static-package/
+          retention-days: 3
+          if-no-files-found: error
