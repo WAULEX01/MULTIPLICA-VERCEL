@@ -1,10 +1,11 @@
 import {createClient} from '@supabase/supabase-js';
-import {parseReadonlyPilotProjection,summarizePilotProjection} from './ReadonlyPilotProjection';
+import {parsePilotSummary} from './ReadonlyPilotSummary';
+import type {PilotSummary} from './ReadonlyPilotSummary';
+export type {PilotSummary} from './ReadonlyPilotSummary';
 
 // Exact isolated database; there is no configurable URL or production fallback.
 export const PILOT_ORIGIN='https://bbhqzjghgcvxftfhdvdy.supabase.co';
 export const PILOT_MAX_SESSION_MS=10*60_000;
-export type PilotSummary=ReturnType<typeof summarizePilotProjection>&{asOf:string|null;revision:number};
 export type PilotGateway={login:(email:string,password:string)=>Promise<PilotSummary>;refresh:()=>Promise<PilotSummary>;close:()=>Promise<void>;expiresAt:()=>number};
 
 export function validPilotKey(key:unknown):key is string{
@@ -20,7 +21,7 @@ export function checkPilotRequest(url:string,method:string){
   exact('/auth/v1/token','POST','?grant_type=password')||
   exact('/auth/v1/user','GET','')||
   exact('/auth/v1/logout','POST','?scope=local')||
-  exact('/rest/v1/rpc/mp85_real_readonly','POST','')
+  exact('/rest/v1/rpc/mp85_original_summary','POST','')
  ))throw new Error('PILOT_NETWORK_DENIED');
 }
 export function createPilotGateway(publishableKey:unknown):PilotGateway{
@@ -51,12 +52,11 @@ export function createPilotGateway(publishableKey:unknown):PilotGateway{
   ensureOpen();
   if(userError||!userData.user||userData.user.id!==personId)throw new Error('PILOT_IDENTITY_DENIED');
   // Server enforces the existing preview allowlist on EVERY projection request.
-  const {data,error}=await client.rpc('mp85_real_readonly');
+  const {data,error}=await client.rpc('mp85_original_summary');
   ensureOpen();
   if(error)throw new Error('PILOT_READ_DENIED');
-  const p=parseReadonlyPilotProjection(data);
-  // Return ONLY totals to React; the existing authorized RPC payload stays transient.
-  return Object.freeze({...summarizePilotProjection(p),asOf:p.asOf,revision:p.revision});
+  // The server returns counts only. Reject a nominal snapshot, even if valid.
+  return parsePilotSummary(data);
  }
  return {
   async login(email,password){

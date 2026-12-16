@@ -13,6 +13,16 @@ jobs:
     if: github.ref == 'refs/heads/integracao/v8.5-original'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_PASSWORD: synthetic_ci_only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,7 +53,15 @@ jobs:
       - name: Suite original e build
         run: npm run build
       - name: Validar fonte do portal e contrato de acesso
-        run: npx vitest run tests/originalPortalSource.test.ts tests/readonlyPilotProjection.test.ts tests/readonlyPilotGateway.test.ts --config vitest.config.ts
+        run: npx vitest run tests/originalPortalSource.test.ts tests/readonlyPilotProjection.test.ts tests/readonlyPilotGateway.test.ts tests/readonlyPilotSummary.test.ts --config vitest.config.ts
+      - name: Validar SQL de resumo em Postgres descartavel (sem banco real)
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -e
+          for file in docs/homologacao-v85/teste-summary-sintetico.sql docs/homologacao-v85/readonly-summary-proposta.sql docs/homologacao-v85/teste-summary-verificar.sql; do
+            docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$file"
+          done
       - name: Compilar piloto autenticado separado (chave ficticia, nunca publicar)
         env:
           VITE_MP85_PILOT_PUBLISHABLE_KEY: sb_publishable_fixture_browser_only
