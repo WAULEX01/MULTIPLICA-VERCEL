@@ -5,6 +5,7 @@ import { assertSessionToken, getMultiplicaSessionToken, isSupabaseConfigured, su
 
 // Compatibilidade temporária com imports antigos. A v8 NÃO usa chave compartilhada de API.
 export const API_KEY = '';
+import { assertBetaWriteSafe } from './betaWriteGuard';
 
 export interface PatchPushOperation {
   id: string;
@@ -59,6 +60,7 @@ export async function apiGetData(_sinceRevision?: number) {
 
 export async function apiPushPatches(items: PatchPushOperation[]) {
   if (items.length === 0) return { acknowledged_operation_ids: [], errors: [], server_revision: 0 };
+  assertBetaWriteSafe(items);
   const operations = items.map(item => ({
     operation_id: item.id,
     entity: item.type,
@@ -142,7 +144,8 @@ export async function apiSaveChurchEvents(items: any[]) { return saveBatch('even
 export async function apiSaveActivityLogs(items: any[]) { return saveBatch('activityLogs', items); }
 
 export async function apiUploadMedia(file: File, mediaType: 'image' | 'video'): Promise<{ url: string; type: string }> {
-  const functionUrl = import.meta.env.VITE_SUPABASE_MEDIA_FUNCTION_URL || '';
+  // Beta: inherited media endpoints may point to production.
+  const functionUrl = '';
   if (!functionUrl) throw new Error('Upload de mídia ainda não configurado no ambiente Supabase.');
   const form = new FormData();
   form.append('media', file);
@@ -213,7 +216,7 @@ export const SYNC_QUEUE_SAVERS: Record<string, (items: any[]) => Promise<any>> =
   activityLogs: apiSaveActivityLogs,
 };
 
-const calendarFunctionUrl = () => import.meta.env.VITE_SUPABASE_CALENDAR_FUNCTION_URL || '';
+const calendarFunctionUrl = () => '';
 
 export async function apiGetCalendarSettings() {
   const base = calendarFunctionUrl();

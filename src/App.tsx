@@ -4,10 +4,11 @@
 console.log("CACHE_BUSTER_V21_V78_SYNC_CONSISTENCY");
 import { getLocalDateISO } from './utils/localDate';
 import { lazy, Suspense, useState, useEffect, useRef, useMemo } from 'react';
-import { initializeDBAsync, saveDB, getWeekKey, createWeeklyMissionIfMissing, isYouthOrTeenDepartment, personInDepartment, generateUUID, getUserAllowedDepartments, canUserSelectDepartment, getDepartmentTheme, getVisibleDepartments, hashPassword, getSyncQueue, acknowledgeSyncQueue, markSyncQueueInFlight, rebaseSyncQueue } from './services/db';
+import { initializeDBAsync, saveDB, getWeekKey, createWeeklyMissionIfMissing, isYouthOrTeenDepartment, personInDepartment, generateUUID, getUserAllowedDepartments, canUserSelectDepartment, getDepartmentTheme, getVisibleDepartments, hashPassword, getSyncQueue, acknowledgeSyncQueue, markSyncQueueInFlight } from './services/db';
 import { apiGetData, apiGetVersionInfo, apiPullChanges, apiPushPatches, apiLogout, apiSubscribeToChanges, apiSwitchDepartment } from './services/api';
 import { persistPreUpdateCheckpoint } from './services/versionSync';
-import { enqueueDatabaseChanges } from './services/syncEngine';
+import { enqueueDatabaseChanges, collectDatabasePatchOperations } from './services/syncEngine';
+import { betaWriteBlockReason } from './services/betaWriteGuard';
 import { applyServerDelta, normalizeServerEntity, applyPendingSyncOverlay } from './services/serverDelta';
 import {
   APP_VERSION,
@@ -337,6 +338,15 @@ export default function App() {
     // Atualizamos o React e a referência síncrona agora, para o modal/lista responder
     // no mesmo clique. As tarefas pesadas (JSON.stringify do banco inteiro + diff da
     // Outbox) ficam para o próximo macrotask, permitindo o navegador pintar primeiro.
+    // Beta: validate before optimistic state or persistence. Reject incomplete/dangerous diffs.
+    if (!skipPush) {
+      const reason = !oldDB || !initialSnapshotLoadedRef.current ? 'BETA_NO_BASELINE' : betaWriteBlockReason(collectDatabasePatchOperations(oldDB, dbToSave));
+      if (reason) {
+        setVersionNotice({kind:'warning',text:'Beta: operação bloqueada por segurança (' + reason + '). Nenhum envio foi realizado.'});
+        console.warn('[Beta Safety]', reason);
+        throw new Error(reason);
+      }
+    }
     setDb(dbToSave);
     dbRef.current = dbToSave;
 
@@ -547,8 +557,9 @@ export default function App() {
         ? response.errors.filter((err: any) => err?.code === 'BASE_VERSION_CONFLICT')
         : [];
       if (versionConflicts.length > 0) {
-        rebaseSyncQueue(versionConflicts);
-        console.warn(`[Outbox] ${versionConflicts.length} conflito(s) rebaseado(s) para a versão atual do Supabase`);
+        // Beta: never automatically rebase a stale mutation onto newer server data.
+        setVersionNotice({kind:'warning',text:'Beta: conflito de versão. Pendência preservada; revisão manual necessária.'});
+        console.warn('[Beta Safety] Conflito mantido na fila sem rebase automático.');
       }
       const acknowledgedIds = new Set(response?.acknowledged_operation_ids || []);
       const acknowledgedItems = retryQueue.filter(item => acknowledgedIds.has(item.id));
