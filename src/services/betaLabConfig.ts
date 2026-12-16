@@ -8,7 +8,7 @@ export function isBetaLabRequest(url: string): boolean {
   try {
     const parsed = new URL(url);
     return parsed.origin === BETA_TEST_URL && [
-      '/auth/v1/token', '/auth/v1/logout', '/rest/v1/rpc/mp85_lab_rpc'
+      '/auth/v1/token', '/auth/v1/logout', '/rest/v1/rpc/mp85_lab_rpc', '/rest/v1/rpc/mp85_real_readonly'
     ].includes(parsed.pathname);
   } catch { return false; }
 }

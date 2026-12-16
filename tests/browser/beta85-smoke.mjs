@@ -38,6 +38,7 @@ try {
       const respond=(obj,status=200)=>route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(obj)});
       if(u.pathname==='/auth/v1/token'){calls.push('auth');return respond({access_token:jwt,refresh_token:'fake-refresh-token',token_type:'bearer',expires_in:1800,expires_at:expiry,user});}
       if(u.pathname==='/auth/v1/logout')return respond({});
+      if(u.pathname==='/rest/v1/rpc/mp85_real_readonly'){calls.push('real');return respond({mode:'real-copy-read-only',people:[{id:'mock-real-person',name:'Sentinela consulta teste',department:'Teste',status:'Ativo'}],departments:[{id:'mock-dept',name:'Teste'}],attendances:[{id:'mock-call',date:'2026-12-13',presentCount:1}],events:[]});}
       if(u.pathname!=='/rest/v1/rpc/mp85_lab_rpc'){unexpected.push(u.pathname);return respond({message:'blocked'},403);}
       const body=req.postDataJSON(), action=body.p_action;
       calls.push(action);
@@ -75,5 +76,35 @@ try {
     assert.deepEqual(errors,[],label+': uncaught browser error');
     console.log(label+': login simulado, snapshot, navegação, isolamento e memória de tokens OK');
     await context.close();
+    const realContext = await browser.newContext({viewport,serviceWorkers:'block'});
+    const realPage = await realContext.newPage();
+    const realCalls=[];
+    realPage.on('pageerror',err=>errors.push(err.message));
+    await realContext.route('**/*',async route=>{
+      const req=route.request(),u=new URL(req.url());
+      if(u.origin===base)return route.continue();
+      if(u.origin!==testOrigin){unexpected.push(u.origin+u.pathname);return route.abort();}
+      const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'};
+      if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+      const respond=(obj,status=200)=>route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(obj)});
+      realCalls.push(u.pathname);
+      if(u.pathname==='/auth/v1/token')return respond({access_token:jwt,refresh_token:'fake-refresh-token',token_type:'bearer',expires_in:1800,expires_at:expiry,user});
+      if(u.pathname==='/auth/v1/logout')return respond({});
+      if(u.pathname==='/rest/v1/rpc/mp85_real_readonly')return respond({mode:'real-copy-read-only',people:[{id:'mock-real-person',name:'Sentinela consulta teste',department:'Teste',status:'Ativo'}],departments:[{id:'mock-dept',name:'Teste'}],attendances:[{id:'mock-call',date:'2026-12-13',presentCount:1}],events:[]});
+      unexpected.push(u.pathname);return respond({},403);
+    });
+    await realPage.goto(base+'/?consulta=real',{waitUntil:'domcontentloaded'});
+    await realPage.getByLabel('E-mail de homologação').fill('teste@example.invalid');
+    await realPage.getByLabel('Senha de homologação').fill('senha-ficticia-sem-acesso');
+    await realPage.getByRole('button',{name:'Entrar para consultar'}).click();
+    await realPage.getByText('Sentinela consulta teste',{exact:true}).waitFor();
+    assert.equal(await realPage.evaluate(async()=>localStorage.length===0&&sessionStorage.length===0&&(await indexedDB.databases()).length===0),true,label+': real reader must not persist browser data');
+    await realPage.getByRole('button',{name:'Sair',exact:true}).click();
+    await realPage.getByRole('button',{name:'Entrar para consultar'}).waitFor();
+    assert.equal(await realPage.getByText('Sentinela consulta teste',{exact:true}).count(),0);
+    assert.ok(realCalls.includes('/rest/v1/rpc/mp85_real_readonly'));
+    assert.deepEqual(unexpected,[],label+': real reader unexpected network');
+    assert.deepEqual(errors,[],label+': real reader uncaught error');
+    await realContext.close();
   }
 } finally { await browser.close(); }

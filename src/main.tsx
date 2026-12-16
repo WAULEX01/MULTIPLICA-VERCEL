@@ -17,6 +17,8 @@ import { isBetaLabOrigin } from './services/betaLabConfig'
 const root = createRoot(document.getElementById('root')!);
 if (!isBetaLabOrigin(window.location.hostname)) {
   root.render(<main style={{ padding: '2rem', maxWidth: 540, margin: 'auto' }}><h1>Multiplica Plus 8.5 Beta</h1><p>Ambiente isolado: endereço ainda não autorizado para homologação. A versão oficial permanece independente.</p></main>);
+} else if (new URLSearchParams(window.location.search).get('consulta') === 'real') {
+  void import('./views/RealReadOnlyView').then(({RealReadOnlyView}) => root.render(<StrictMode><RealReadOnlyView /></StrictMode>)).catch(()=>root.render(<main role="alert">Consulta de homologação indisponível.</main>));
 } else {
   void import('./App.tsx').then(({ default: App }) => {
     void import('./mobileUxEnhancements.ts');

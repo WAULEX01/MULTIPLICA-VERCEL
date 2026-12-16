@@ -9,7 +9,7 @@ describe('isolated laboratory connection', () => {
     for (const host of ['www.multiplicaplus.com.br','multiplicaplus.com.br','example.vercel.app']) expect(isBetaLabOrigin(host)).toBe(false);
   });
   it('allows only test project authentication and gated RPC', () => {
-    for (const path of ['/auth/v1/token?grant_type=password','/auth/v1/logout','/rest/v1/rpc/mp85_lab_rpc']) expect(isBetaLabRequest(BETA_TEST_URL+path)).toBe(true);
+    for (const path of ['/auth/v1/token?grant_type=password','/auth/v1/logout','/rest/v1/rpc/mp85_lab_rpc','/rest/v1/rpc/mp85_real_readonly']) expect(isBetaLabRequest(BETA_TEST_URL+path)).toBe(true);
   });
   it('blocks production, raw and legacy endpoints', () => {
     expect(isBetaLabRequest('https://qaaijdopbuhcfsuvtaew.supabase.co/rest/v1/rpc/mp85_lab_rpc')).toBe(false);
