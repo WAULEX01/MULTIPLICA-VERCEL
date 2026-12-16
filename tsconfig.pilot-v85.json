@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.pilot-v85.tsbuildinfo"
+  },
+  "include": ["pilot-v85/**/*.tsx", "src/integration/ReadonlyPilotGateway.ts", "src/integration/ReadonlyPilotProjection.ts"]
+}

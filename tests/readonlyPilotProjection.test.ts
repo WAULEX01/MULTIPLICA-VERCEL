@@ -32,6 +32,14 @@ describe('isolated real-copy RPC projection (synthetic fixtures only)',()=>{
   expect(await readPilotProjection(async()=>null)).toEqual({kind:'unavailable'});
   expect((await readPilotProjection(async()=>fixture())).kind).toBe('ready');
  });
+ it('preserves calls without department without treating them as absences',()=>{
+  const f=fixture();
+  for(const department of [null,'','  ']){
+   const p=parseReadonlyPilotProjection({...f,attendances:[{...f.attendances[0],department}]});
+   expect(p.attendances[0].department).toBeNull();
+   expect(summarizePilotProjection(p)).toMatchObject({recordedCalls:1,callsWithoutDepartment:1,nominalAbsences:null});
+  }
+ });
  it('distinguishes empty valid datasets from unavailable reads',()=>{
   const p=parseReadonlyPilotProjection({...fixture(),revision:0,asOf:null,people:[],departments:[],attendances:[],events:[]});
   expect(summarizePilotProjection(p)).toMatchObject({records:0,nominalAbsences:null});

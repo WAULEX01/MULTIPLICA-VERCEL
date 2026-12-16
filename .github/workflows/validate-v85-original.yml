@@ -43,7 +43,17 @@ jobs:
       - name: Suite original e build
         run: npm run build
       - name: Validar fonte do portal e contrato de acesso
-        run: npx vitest run tests/originalPortalSource.test.ts tests/readonlyPilotProjection.test.ts --config vitest.config.ts
+        run: npx vitest run tests/originalPortalSource.test.ts tests/readonlyPilotProjection.test.ts tests/readonlyPilotGateway.test.ts --config vitest.config.ts
+      - name: Compilar piloto autenticado separado (chave ficticia, nunca publicar)
+        env:
+          VITE_MP85_PILOT_PUBLISHABLE_KEY: sb_publishable_fixture_browser_only
+        run: |
+          npx tsc -b tsconfig.pilot-v85.json
+          npx vite build --config vite.pilot-v85.config.ts
+          test -f dist-v85-pilot/index.html
+          test ! -f dist-v85-pilot/manifest.json
+          test ! -f dist-v85-pilot/sw.js
+          if grep -Rql 'qaaijdopbuhcfsuvtaew' dist-v85-pilot; then echo 'Unexpected production host'; exit 1; fi
       - name: Laboratorio HTTP e fila local
         run: npm run test:lab-http
       - name: Instalar navegador de homologacao (isolado do package-lock)
@@ -59,6 +69,15 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node tests/browser-v85-original.mjs
+      - name: Testar login, leitura, negacao e logout com servidor simulado
+        env:
+          MP85_BROWSER_DIR: ${{ runner.temp }}/mp85-browser
+        run: |
+          npx vite preview --config vite.pilot-v85.config.ts --host 127.0.0.1 --port 4174 --strictPort > "$RUNNER_TEMP/mp85-pilot.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
+          node tests/browser-v85-pilot.mjs
       - name: Guardar evidencias ficticias (sem dados reais)
         if: always()
         uses: actions/upload-artifact@v4

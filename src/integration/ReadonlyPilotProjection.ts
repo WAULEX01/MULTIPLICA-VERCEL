@@ -2,7 +2,7 @@
 // not a credential verifier and never imported by the offline demo.
 export type PilotPerson={id:string;name:string;department:string;status:string};
 export type PilotDepartment={id:string;name:string};
-export type PilotCall={id:string;date:string;department:string;type:string;presentCount:number};
+export type PilotCall={id:string;date:string;department:string|null;type:string;presentCount:number};
 export type PilotEvent={id:string;date:string;title:string;department:string|null};
 export interface ReadonlyPilotProjection{
   readonly mode:'real-copy-read-only';
@@ -30,6 +30,12 @@ function id(v:unknown):string{
   if(/^(demo-|beta85-lab-)/i.test(s))return fail();
   return s;
 }
+// Five historical calls in the copy have no department. Preserve unknown, never invent one.
+function optionalDepartment(v:unknown):string|null{
+  if(v===null)return null;
+  if(typeof v!=='string')return fail();
+  return v.trim()?v:null;
+}
 function amount(v:unknown):number{
   if(typeof v!=='number'||!Number.isSafeInteger(v)||v<0)return fail();
   return v;
@@ -56,14 +62,14 @@ export function parseReadonlyPilotProjection(value:unknown):ReadonlyPilotProject
   const revision=amount(x.revision);
   const people=rows(x.people,v=>{const r=record(v,['id','name','department','status']);return {id:id(r.id),name:str(r.name),department:str(r.department),status:str(r.status)};});
   const departments=rows(x.departments,v=>{const r=record(v,['id','name']);return {id:id(r.id),name:str(r.name)};});
-  const attendances=rows(x.attendances,v=>{const r=record(v,['id','date','department','type','presentCount']);return {id:id(r.id),date:date(r.date),department:str(r.department),type:str(r.type),presentCount:amount(r.presentCount)};});
-  const events=rows(x.events,v=>{const r=record(v,['id','date','title','department']);return {id:id(r.id),date:date(r.date),title:str(r.title),department:r.department===null?null:str(r.department)};});
+  const attendances=rows(x.attendances,v=>{const r=record(v,['id','date','department','type','presentCount']);return {id:id(r.id),date:date(r.date),department:optionalDepartment(r.department),type:str(r.type),presentCount:amount(r.presentCount)};});
+  const events=rows(x.events,v=>{const r=record(v,['id','date','title','department']);return {id:id(r.id),date:date(r.date),title:str(r.title),department:optionalDepartment(r.department)};});
   if(asOf===null&&(people.length||departments.length||attendances.length||events.length||revision))return fail();
   return Object.freeze({mode:'real-copy-read-only',source:'homologacao',asOf,revision,people,departments,attendances,events,unavailable:Object.freeze(unavailable)});
 }
 /** No conversion to nominal presence, no unverified zeroes, no mutation or storage. */
 export function summarizePilotProjection(p:ReadonlyPilotProjection){
-  return Object.freeze({records:p.people.length,activeMembers:p.people.filter(x=>x.status==='Ativo').length,departments:p.departments.length,recordedCalls:p.attendances.length,events:p.events.length,nominalAbsences:null,pastoralRisk:null,contacts:null});
+  return Object.freeze({records:p.people.length,activeMembers:p.people.filter(x=>x.status==='Ativo').length,departments:p.departments.length,recordedCalls:p.attendances.length,callsWithoutDepartment:p.attendances.filter(x=>x.department===null).length,events:p.events.length,nominalAbsences:null,pastoralRisk:null,contacts:null});
 }
 export type PilotReadState={kind:'ready';projection:ReadonlyPilotProjection}|{kind:'unavailable'};
 /** Transport must call the protected RPC using the verified user's access token.
