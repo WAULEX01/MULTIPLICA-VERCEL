@@ -1,6 +1,6 @@
 {
   "framework": "vite",
-  "buildCommand": "npm run build",
+  "buildCommand": "node -e \"console.error('BETA 8.5: publicacao bloqueada ate auditoria do ambiente isolado'); process.exit(1)\"",
   "outputDirectory": "dist",
   "rewrites": [
     {
@@ -188,5 +188,8 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }

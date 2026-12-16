@@ -1,0 +1,17 @@
+# Multiplica Plus 8.5 Beta — isolamento obrigatório
+
+Base funcional: main e0bb71be04ca5dbf562f245535d62940165f87fa. A referência oficial e www.multiplicaplus.com.br não podem ser alterados. Esta ramificação não deve ser mesclada automaticamente em main.
+
+## Proteções iniciais
+- Publicação Git desativada no vercel.json e build remoto bloqueado deliberadamente.
+- Adaptador Supabase offline: ignora variáveis herdadas e não possui URL/chave de produção; CSP bloqueia conexões e envio de formulários.
+- Sem registro automático de service worker, manifesto PWA ou pré-carregamento das telas.
+- Primeiro transplante visual: camada Aurora 8.5; não altera componentes de negócio.
+- App.tsx, api.ts, db.ts, syncEngine.ts, serverDelta.ts, localPersistence.ts, versionSync.ts, release.ts e telas funcionais preservados da base.
+
+## Antes de publicar
+1. Auditar CSS e transportar apenas apresentação, mantendo as assinaturas e ações da 8.4.
+2. Criar ambiente separado com origem independente e proteção de autenticação, sem promover nem transferir domínio.
+3. Configurar exclusivamente projeto de homologação bbhqzjghgcvxftfhdvdy. Nunca herdar variáveis do oficial. Validar endpoint, permissões, isolamento de cache, armazenamento, filas e funções servidoras, sem abrir dados de membros indiscriminadamente.
+4. Verificar integridade dos arquivos protegidos contra a base, testes de reconexão, idempotência, exclusão, conflitos, ACK e recuperação. Não usar registros oficiais para testes de escrita.
+5. Remover o bloqueio de build e publicar somente depois de verificar todos os requisitos, preservando a 8.4. O motor funcional original pode gerar gravações automáticas; acesso ao banco oficial permanece proibido nesta fase.
