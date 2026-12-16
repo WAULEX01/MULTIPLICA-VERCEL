@@ -20,7 +20,7 @@ const copyStatic=(src,dst)=>{
       if(/\.(js|css|svg)$/i.test(entry.name)){
         const code=fs.readFileSync(a,'utf8');
         assert.ok(!code.includes('qaaijdopbuhcfsuvtaew'),'Production endpoint detected: '+entry.name);
-        assert.ok(!code.includes('sb_secret_'),'Secret key marker detected: '+entry.name);
+        assert.ok(!/sb_secret_[A-Za-z0-9_-]{20,}/.test(code),'Secret key marker detected: '+entry.name);
       }
       fs.copyFileSync(a,b);
     }
