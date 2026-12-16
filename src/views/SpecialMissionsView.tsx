@@ -188,7 +188,7 @@ export const SpecialMissionsView: React.FC<SpecialMissionsViewProps> = ({ db, se
 
   if (!canManage) {
     return (
-      <div className="animate-fade">
+      <div className="animate-fade beta-comp-page">
         <div className="view-header">
           <div>
             <h2>Missões Especiais</h2>
@@ -200,7 +200,7 @@ export const SpecialMissionsView: React.FC<SpecialMissionsViewProps> = ({ db, se
   }
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade beta-comp-page">
       <div className="view-header">
         <div>
           <h2 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

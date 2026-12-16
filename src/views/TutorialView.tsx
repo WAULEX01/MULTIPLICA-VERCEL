@@ -42,7 +42,7 @@ export const TutorialView: React.FC<TutorialViewProps> = ({ session }) => {
   const totalMockPresent = Object.values(mockPresence).filter(Boolean).length;
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade beta-comp-page">
       {/* 1. Header do Projeto */}
       <div 
         style={{

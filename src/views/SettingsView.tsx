@@ -291,7 +291,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade beta-comp-page">
       <div className="view-header">
         <div>
           <h2>Configurações do Sistema</h2>

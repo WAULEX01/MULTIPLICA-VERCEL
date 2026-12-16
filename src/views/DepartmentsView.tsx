@@ -99,7 +99,7 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ db, session, o
   };
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade beta-comp-page">
       <div className="view-header">
         <div>
           <h2>Departamentos</h2>

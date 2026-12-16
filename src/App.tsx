@@ -1,3 +1,5 @@
+import { Fragment } from 'react';
+import { groupBetaNavigation } from './utils/betaNavigation';
 // @ts-nocheck
 // src/App.tsx
 // Force rebuild hash to bypass cache
@@ -1964,13 +1966,13 @@ export default function App() {
   // Navigation Items
   const menuItems = [
     { id: 'inicio', label: 'Início', icon: <LayoutDashboard size={20} /> },
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { id: 'tutorial', label: 'Projeto & Tutorial', icon: <BookOpen size={20} /> },
+    { id: 'dashboard', label: 'Painel geral', icon: <LayoutDashboard size={20} /> },
+    { id: 'tutorial', label: 'Ajuda e tutorial', icon: <BookOpen size={20} /> },
     { id: 'agenda', label: 'Agenda', icon: <Calendar size={20} /> },
     { id: 'membros', label: 'Membros', icon: <Users size={20} /> },
-    { id: 'presenca', label: 'Presença', icon: <Calendar size={20} /> },
+    { id: 'presenca', label: 'Chamadas', icon: <Calendar size={20} /> },
     { id: 'aniversariantes', label: 'Aniversariantes', icon: <Cake size={20} /> },
-    { id: 'radar', label: 'Radar Inteligente', icon: <AlertTriangle size={20} />, badge: true },
+    { id: 'radar', label: 'Radar pastoral', icon: <AlertTriangle size={20} />, badge: true },
     { id: 'departamentos', label: 'Departamentos', icon: <Network size={20} /> },
     { id: 'missoes-especiais', label: 'Missões Especiais', icon: <Sparkles size={20} /> },
     { id: 'relatorios', label: 'Relatórios', icon: <BarChart3 size={20} /> },
@@ -2362,7 +2364,10 @@ export default function App() {
       {/* 1. Sidebar for Desktop */}
       <aside className="sidebar" aria-label="Navegação principal">
         <ul className="sidebar-menu">
-          {filteredMenuItems.map(item => (
+          {groupBetaNavigation(filteredMenuItems).map(group => (
+            <Fragment key={group.label}>
+              <li className="beta-menu-heading" aria-hidden="true">{group.label}</li>
+              {group.items.map(item => (
             <li key={item.id}>
               <button
                 type="button"
@@ -2389,6 +2394,8 @@ export default function App() {
                 )}
               </button>
             </li>
+              ))}
+            </Fragment>
           ))}
         </ul>
 
@@ -2621,10 +2628,12 @@ export default function App() {
               </div>
               <button type="button" className="mobile-more-close" onClick={() => setMobileMoreOpen(false)} aria-label="Fechar">×</button>
             </div>
-            <div className="mobile-more-grid">
-              {filteredMenuItems
-                .filter(item => !['inicio', 'membros', 'presenca', 'radar'].includes(item.id))
-                .map(item => (
+            <div className="ebd-more-groups">
+              {groupBetaNavigation(filteredMenuItems.filter(item => !['inicio', 'membros', 'presenca', 'radar'].includes(item.id))).map(group => (
+                <section className="ebd-more-group" key={group.label}>
+                  <h3>{group.label}</h3>
+                  <div className="mobile-more-grid">
+                    {group.items.map(item => (
                   <button
                     type="button"
                     key={item.id}
@@ -2638,7 +2647,10 @@ export default function App() {
                     <span>{item.label}</span>
                     {item.badge && radarCount > 0 && <b className="mobile-more-badge">{radarCount}</b>}
                   </button>
-                ))}
+                    ))}
+                  </div>
+                </section>
+              ))}
             </div>
           </section>
         </div>

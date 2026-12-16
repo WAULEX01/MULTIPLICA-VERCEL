@@ -21,3 +21,6 @@ Proteção preliminar na Beta: bloqueia tombstones, exclusões, substituição/r
 
 ## Segunda etapa visual
 Três folhas de estilo EBD da demonstração foram transportadas e uma ponte CSS para a estrutura 8.4 foi adicionada. Seis telas recebem exclusivamente classes adicionais (Início, Painel, Chamadas, Pessoas, Radar e Relatórios). A reversão dessas classes reproduz exatamente o arquivo anterior, sem trocar handlers, filtros, permissões ou fórmulas. Ainda falta validar visualmente, migrar componentes de apresentação adicionais, testar e liberar a publicação em origem separada. A barreira de publicação e o adaptador offline permanecem ativos.
+
+## Terceira etapa visual
+Navegação em grupos no desktop e menu Mais, sempre após o filtro original de permissões. Mantidos identificadores e handlers das rotas. Seis telas complementares recebem classes de apresentação, sem alteração funcional. Adicionados testes unitários do agrupamento; execução completa e validação visual ainda pendentes. Publicação continua bloqueada.
