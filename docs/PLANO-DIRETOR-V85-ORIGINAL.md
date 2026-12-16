@@ -1,0 +1,22 @@
+# Plano diretor autorizado — Multiplica Plus 8.5 Original Integrada
+Autorização integral do responsável em 16/12/2026. Escopo: desenvolver, testar e publicar somente em ambiente independente, sem custos adicionais. A versão 8.4 oficial não será alterada.
+## Marcos preservados
+- Produção `main`: e0bb71be04ca5dbf562f245535d62940165f87fa.
+- Demonstração original `design/v8.5-portal-ebd-experiment`: 8e50a0d1d6b55d3ca48ee356ce15a061d192f5c4; base exclusiva deste trabalho.
+- Beta anterior suspensa `integracao/v8.5-beta`: f559f3740bce255fad0082989154e8685c496679.
+- Nova branch `integracao/v8.5-original`. Não mesclar main, não modificar os três marcos, não importar o repositório na Vercel. Bloqueio de deploy Git e build da Vercel na raiz. A CI de validação não publica.
+- Banco de homologação existente: bbhqzjghgcvxftfhdvdy. Produção: qaaijdopbuhcfsuvtaew, somente consultas administrativas de metadados durante auditorias. Nenhum DDL/DML, alteração de RLS, segredo, DNS, alias ou configuração de produção.
+- Projeto Vercel independente já criado: multiplica-plus-85-lab; confirmar domínio e acesso antes de qualquer publicação. Conector anteriormente retornou 404. Não reutilizar o projeto oficial para deploy.
+## Fases e gates
+1. Preservar os marcos e bloquear publicação: executado ao criar a branch.
+2. Inventariar interface, regras, dependências e lacunas: inventário inicial em MAPA-FUNCIONAL-V85-ORIGINAL.md; complementar com execução dos testes de referência.
+3. Injetar serviços por adaptador, preservando o shell e componentes originais. Manter modo demo separado; proibir dados sintéticos como fallback do modo real.
+4. Identidade derivada do servidor, não do seletor fictício. Contrato de papéis e escopo por departamento; não conceder privilégios novos com base no demo.
+5. Consultar cópia de dados reais somente por gateway autenticado, mínimo necessário, sem senhas ou tokens persistidos, sem misturar dados demo/real. Não usar service role no frontend. Testar autorização negativa e não persistência.
+6. Integrar cada módulo do mapa, preservando comportamento visual. Distinguir indicadores não disponíveis, pendências, ausência de chamada e valores zero.
+7. Escrita manual validada no servidor, operações idempotentes, versão base, recibos ACK, conflitos preservados, sem rebase automático nem exclusões em massa. Testes com fixtures exclusivas da homologação, jamais nos registros reais. Não ativar reset global. Exclusão individual somente com permissão e confirmação. Nenhum envio WhatsApp automático.
+8. Medir contra 8.4 com mesma massa, dispositivo e condições; metas: -40% carregamento, -25% memória, navegação ideal <500ms. Reportar resultados medidos e não promessas.
+9. Testar desktop/mobile, perfis, concorrência, perda de ACK, rede, cache e recuperação. Guardar evidências. Não declarar teste de interface simulada como validação real.
+10. Publicar somente pacote estático auditado no projeto separado. A conexão de produção depende de comprovar compatibilidade, autorização e ausência de impacto; parar se exigir alterações no oficial. Não promover/alterar a 8.4.
+## Decisões e bloqueios
+A autorização permite ajustes dentro deste escopo, não desbloqueia acesso a serviços externos nem autoriza custos. Nenhuma etapa pode ser considerada aprovada se seus testes falharem. Não é uma tarefa assíncrona: retomar deste arquivo em cada execução, sem repetir perguntas de escopo. Manter registro de commits, testes e pendências.

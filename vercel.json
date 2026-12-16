@@ -1,6 +1,6 @@
 {
   "framework": "vite",
-  "buildCommand": "npm run build",
+  "buildCommand": "node -e \"console.error('8.5 ORIGINAL INTEGRADA: deploy bloqueado ate homologacao independente'); process.exit(1)\"",
   "outputDirectory": "dist",
   "rewrites": [
     {
@@ -213,5 +213,8 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }

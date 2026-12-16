@@ -1,0 +1,46 @@
+name: 8.5 Original - baseline protegida
+on:
+  push:
+    branches: ['integracao/v8.5-original']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v85-original-validation
+  cancel-in-progress: true
+jobs:
+  baseline:
+    if: github.ref == 'refs/heads/integracao/v8.5-original'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verificar bloqueio de deploy e baseline sem rede
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const cfg=JSON.parse(fs.readFileSync('vercel.json','utf8'));
+          assert.equal(cfg.git.deploymentEnabled,false);
+          assert.ok(cfg.buildCommand.includes('process.exit(1)'));
+          assert.ok(fs.readFileSync('src/main.tsx','utf8').includes('<PreviewDemoApp />'));
+          const adapter=fs.readFileSync('src/services/supabase.ts','utf8');
+          assert.ok(adapter.includes('preview-offline.invalid'));
+          assert.ok(!adapter.includes('qaaijdopbuhcfsuvtaew'));
+          NODE
+      - name: Instalar dependencias
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+      - name: Suite original e build
+        run: npm run build
+      - name: Laboratorio HTTP e fila local
+        run: npm run test:lab-http
