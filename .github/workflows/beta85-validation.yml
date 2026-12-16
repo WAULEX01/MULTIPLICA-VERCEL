@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Confirmar isolamento antes de instalar dependências
         run: |
           node --input-type=module <<'NODE'
