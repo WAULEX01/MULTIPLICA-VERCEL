@@ -12,7 +12,7 @@ jobs:
   baseline:
     if: github.ref == 'refs/heads/integracao/v8.5-original'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,6 +43,27 @@ jobs:
       - name: Suite original e build
         run: npm run build
       - name: Validar fonte do portal e contrato de acesso
-        run: npx vitest run tests/originalPortalSource.test.ts --config vitest.config.ts
+        run: npx vitest run tests/originalPortalSource.test.ts tests/readonlyPilotProjection.test.ts --config vitest.config.ts
       - name: Laboratorio HTTP e fila local
         run: npm run test:lab-http
+      - name: Instalar navegador de homologacao (isolado do package-lock)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mp85-browser" --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/mp85-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Validar 17 telas desktop e celular com dados ficticios
+        env:
+          MP85_BROWSER_DIR: ${{ runner.temp }}/mp85-browser
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/mp85-preview.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node tests/browser-v85-original.mjs
+      - name: Guardar evidencias ficticias (sem dados reais)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v85-original-navegacao
+          path: artifacts-v85-original/
+          if-no-files-found: ignore
+          retention-days: 5
