@@ -87,11 +87,55 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/mp85-browser" --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
           node "$RUNNER_TEMP/mp85-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Preparar pacote estatico exclusivo de homologacao 9.0
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import assert from 'node:assert/strict';
+          const src='dist';
+          const dest=path.join(process.env.RUNNER_TEMP,'mp90-static');
+          fs.mkdirSync(dest,{recursive:true});
+          const index=fs.readFileSync(path.join(src,'index.html'),'utf8').replace(/<link\b[^>]*rel=["']manifest["'][^>]*>/gi,'');
+          assert.ok(index.includes('Multiplica Plus 9.0'));
+          assert.ok(index.includes("connect-src 'none'"));
+          assert.ok(!/rel=["']manifest["']/i.test(index));
+          fs.writeFileSync(path.join(dest,'index.html'),index);
+          fs.copyFileSync(path.join(src,'logo.png'),path.join(dest,'logo.png'));
+          const extensions=new Set(['.js','.css','.png','.jpg','.jpeg','.svg','.webp','.ico','.woff','.woff2','.ttf','.gif']);
+          function copyAssets(dir,out){
+            fs.mkdirSync(out,{recursive:true});
+            for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+              assert.ok(!entry.isSymbolicLink(),'Unexpected symlink');
+              const from=path.join(dir,entry.name), to=path.join(out,entry.name);
+              if(entry.isDirectory()) copyAssets(from,to);
+              else {
+                assert.ok(entry.isFile()&&extensions.has(path.extname(entry.name)), 'Unexpected asset '+entry.name);
+                if(/\.(js|css|svg)$/.test(entry.name)){
+                  const content=fs.readFileSync(from,'utf8');
+                  assert.ok(!/qaaijdopbuhcfsuvtaew|bbhqzjghgcvxftfhdvdy|sb_publishable_[A-Za-z0-9_-]+|sb_secret_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{15,}/.test(content),'Unexpected live project or credential');
+                }
+                fs.copyFileSync(from,to);
+              }
+            }
+          }
+          copyAssets(path.join(src,'assets'),path.join(dest,'assets'));
+          const headers=[
+            {key:'Cache-Control',value:'no-store'},
+            {key:'X-Robots-Tag',value:'noindex, nofollow, noarchive'},
+            {key:'Referrer-Policy',value:'no-referrer'},
+            {key:'X-Content-Type-Options',value:'nosniff'},
+            {key:'X-Frame-Options',value:'DENY'},
+            {key:'Content-Security-Policy',value:"default-src 'self'; connect-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; worker-src 'none'"}
+          ];
+          fs.writeFileSync(path.join(dest,'vercel.json'),JSON.stringify({headers:[{source:'/(.*)',headers}]},null,2)+'\n');
+          assert.deepEqual(fs.readdirSync(dest).sort(),['assets','index.html','logo.png','vercel.json']);
+          NODE
       - name: Validar 17 telas desktop e celular com dados ficticios
         env:
           MP85_BROWSER_DIR: ${{ runner.temp }}/mp85-browser
         run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/mp85-preview.log" 2>&1 &
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/mp90-static" > "$RUNNER_TEMP/mp85-preview.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
@@ -112,4 +156,12 @@ jobs:
           name: v90-portal-ebd-navegacao
           path: artifacts-v85-original/
           if-no-files-found: ignore
+          retention-days: 5
+      - name: Guardar pacote estatico aprovado para publicacao manual
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v90-portal-ebd-static-only
+          path: ${{ runner.temp }}/mp90-static/
+          if-no-files-found: error
           retention-days: 5
