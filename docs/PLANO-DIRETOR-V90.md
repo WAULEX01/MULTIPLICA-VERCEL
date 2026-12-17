@@ -36,3 +36,5 @@ Os protocolos e resultados anteriores continuam aplicáveis: [plano histórico](
 
 - Alteração de marca da demonstração e piloto: versão 9.0.0 em telas, metadados e auditoria fictícia. Nenhuma migração, alteração de schema, regras de sincronização, dados, CSS visual ou contratos RPC.
 - CI independente ajustada para a branch 9.0. A aprovação exige a suíte completa; a migração de nome não implica publicação nem conexão real.
+
+- CI 49954544202, commit bb8f0ca, aprovada: 77 testes de baseline e 24 de contrato, 11 HTTP/fila aprovados com 1 integrado ignorado; compilação original e piloto, SQL PostgreSQL descartável, navegação 17 telas desktop e 17 mobile e login/negação/logout simulado aprovados. Artefato sintético v90-portal-ebd-navegacao (17070719637). Este resultado não certifica autenticação real, integração completa ou produção. Próximo gate: autorização exclusiva de resumo e acesso confirmado à Vercel independente.
