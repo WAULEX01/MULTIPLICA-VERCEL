@@ -67,6 +67,10 @@ jobs:
           for file in docs/homologacao-v85/teste-summary-sintetico.sql docs/homologacao-v85/readonly-summary-proposta.sql docs/homologacao-v85/teste-summary-verificar.sql; do
             docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$file"
           done
+      - name: Validar leitor exclusivo de resumo 9.0 somente em fixtures
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < docs/homologacao-v90/teste-leitor-exclusivo.sql
       - name: Compilar piloto autenticado separado (chave ficticia, nunca publicar)
         env:
           VITE_MP85_PILOT_PUBLISHABLE_KEY: sb_publishable_fixture_browser_only
