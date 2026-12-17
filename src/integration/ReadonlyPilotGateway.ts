@@ -39,7 +39,7 @@ export function createPilotGateway(publishableKey:unknown):PilotGateway{
   auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'mp85-original-isolated-pilot'},
   global:{fetch:restrictedFetch},
  });
- let closed=false,expires=0,personId='',token='';
+ let closed=false,loginStarted=false,pending=false,expires=0,personId='',token='';
  function ensureOpen(){if(closed||!token||!personId||Date.now()>=expires)throw new Error('PILOT_SESSION_EXPIRED');}
  async function close(){
   closed=true;token='';personId='';expires=0;
@@ -60,7 +60,9 @@ export function createPilotGateway(publishableKey:unknown):PilotGateway{
  }
  return {
   async login(email,password){
-   if(closed||token)throw new Error('PILOT_LOGIN_STATE');
+   if(closed||loginStarted)throw new Error('PILOT_LOGIN_STATE');
+   // Claim the gateway before awaiting auth; double submit cannot replace identity.
+   loginStarted=true;pending=true;
    try{
     const {data,error}=await client.auth.signInWithPassword({email:email.trim(),password});
     if(closed||error||!data.session||!data.user||!data.session.expires_at||data.user.is_anonymous)throw new Error('PILOT_LOGIN_DENIED');
@@ -68,8 +70,14 @@ export function createPilotGateway(publishableKey:unknown):PilotGateway{
     expires=Math.min(Date.now()+PILOT_MAX_SESSION_MS,data.session.expires_at*1000-10000);
     return await read();
    }catch{await close();throw new Error('PILOT_ACCESS_UNAVAILABLE');}
+   finally{pending=false;}
   },
-  async refresh(){try{return await read();}catch{await close();throw new Error('PILOT_ACCESS_UNAVAILABLE');}},
+  async refresh(){
+   if(pending)throw new Error('PILOT_REQUEST_IN_PROGRESS');
+   pending=true;
+   try{return await read();}catch{await close();throw new Error('PILOT_ACCESS_UNAVAILABLE');}
+   finally{pending=false;}
+  },
   close,expiresAt:()=>expires,
  };
 }
