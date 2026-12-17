@@ -84,7 +84,7 @@ export function PreviewSettingsPortal({db,session,appearance,density,demoSize,on
             <div><strong>{session.name}</strong><small>{role}{session.department?' · '+session.department:' · Visão geral'}</small></div>
           </div>
           <div className="mp85-comp-kpi-grid">
-            <div><small>Versão experimental</small><strong>8.5</strong><span>Portal EBD · teste</span></div>
+            <div><small>Versão experimental</small><strong>9.0</strong><span>Portal EBD · teste</span></div>
             <div><small>Registros demonstrativos</small><strong>{counts.people}</strong><span>Pessoas fictícias</span></div>
             <div><small>Chamadas fictícias</small><strong>{counts.calls}</strong><span>Somente na memória</span></div>
             <div><small>Departamentos</small><strong>{counts.depts}</strong><span>Ambiente isolado</span></div>

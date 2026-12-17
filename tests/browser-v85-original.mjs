@@ -22,7 +22,7 @@ async function setup(viewport,isMobile=false){
   const p=await ctx.newPage();
   p.on('pageerror',e=>report.errors.push(e.message));
   await p.goto(base,{waitUntil:'domcontentloaded'});
-  await p.getByText('VERSÃO 8.5 • DEMONSTRAÇÃO ISOLADA',{exact:true}).waitFor();
+  await p.getByText('VERSÃO 9.0 • DEMONSTRAÇÃO ISOLADA',{exact:true}).waitFor();
   await p.locator('.mp85-home-host > *').first().waitFor();
   return {ctx,p};
 }

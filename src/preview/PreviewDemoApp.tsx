@@ -1,4 +1,4 @@
-// Sandbox 8.5: sample people only. Never hydrate from localStorage/IndexedDB,
+// Sandbox 9.0: sample people only. Never hydrate from localStorage/IndexedDB,
 // never call production login, and never persist edits or synchronize to Supabase.
 import { lazy, Suspense, useState } from 'react';
 import { PreviewSettingsPortal, type DemoAppearance, type DemoDensity } from './PreviewSettingsPortal';
@@ -223,7 +223,7 @@ export default function PreviewDemoApp() {
       <header className="preview-demo-security" role="status">
         <div className="preview-demo-security-text">
           <LockKeyhole size={17} aria-hidden="true"/>
-          <strong>VERSÃO 8.5 • DEMONSTRAÇÃO ISOLADA</strong>
+          <strong>VERSÃO 9.0 • DEMONSTRAÇÃO ISOLADA</strong>
           <span>Dados 100% fictícios · sem conexão com o banco oficial</span>
         </div>
         <button type="button" title="Restaurar exemplos" aria-label="Restaurar exemplos fictícios" onClick={()=>{if(!window.confirm('Restaurar os exemplos e descartar as alterações desta demonstração?'))return;resetDemo();notify('Dados fictícios restaurados.');}}>
@@ -233,7 +233,7 @@ export default function PreviewDemoApp() {
       <aside className="preview-demo-sidebar" aria-label="Navegação de teste">
         <div className="preview-demo-brand">
           <img src="/logo.png" alt="Logo IEAD-JOTA"/>
-          {!collapsed&&<div><strong>Multiplica Plus</strong><small>Portal 8.5 • Teste seguro</small></div>}
+          {!collapsed&&<div><strong>Multiplica Plus</strong><small>Portal 9.0 • Teste seguro</small></div>}
         </div>
         <nav className="preview-demo-sidebar-list">
           {groups.map(group=><section key={group.label} className="mp85-nav-group"><h3>{group.label}</h3>{group.items.map(item=>navItem(item.id,item.label,item.icon))}</section>)}

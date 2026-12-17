@@ -36,6 +36,7 @@ try{
  const page=await context.newPage();
  await page.goto(base);
  await page.getByRole('heading',{name:'Acesso à homologação'}).waitFor();
+ await page.getByText('9.0 Portal · IEAD-JOTA',{exact:true}).waitFor();
  await mkdir('artifacts-v85-original',{recursive:true});
  await page.screenshot({path:'artifacts-v85-original/piloto-login-ficticio.png'});
  async function signIn(){
@@ -64,6 +65,7 @@ try{
  await signIn();
  await page.getByRole('button',{name:'Sair',exact:true}).click();
  await page.getByRole('heading',{name:'Acesso à homologação'}).waitFor();
+ await page.getByText('9.0 Portal · IEAD-JOTA',{exact:true}).waitFor();
  await page.reload();
  assert.equal(await page.getByRole('heading',{name:'Resumo da cópia'}).count(),0);
  assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);

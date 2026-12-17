@@ -8,5 +8,5 @@ export function buildDemoDeviceAudit(db:AppDatabase,session:UserSession,at=new D
  const actors=new Set([session.personId,session.code].filter(Boolean));
  const activityLogs=(db.activityLogs||[]).filter(a=>actors.has(a.recordedBy)).map(a=>({id:a.id,timestamp:a.timestamp}));
  const pastoralLogs=db.pastoralLogs.filter(a=>ids.has(a.personId)&&actors.has(a.recordedBy)).map(a=>({id:a.id,personId:a.personId,date:a.date,type:a.type}));
- return {format:'multiplica-device-audit-demo-v2',simulation:true,version:'8.5.0',exportedAt:at,department,user:{id:session.personId,role:session.role},sources:{memory:{status:'available',people,attendances,activityLogs,pastoralLogs},deviceStorage:{status:'not-read'},server:{status:'not-read'}},queue:{status:'not-read',pending:null},notice:'Dados da demonstração. Armazenamento real, fila e servidor não consultados. Não usar para restauração.'};
+ return {format:'multiplica-device-audit-demo-v2',simulation:true,version:'9.0.0',exportedAt:at,department,user:{id:session.personId,role:session.role},sources:{memory:{status:'available',people,attendances,activityLogs,pastoralLogs},deviceStorage:{status:'not-read'},server:{status:'not-read'}},queue:{status:'not-read',pending:null},notice:'Dados da demonstração. Armazenamento real, fila e servidor não consultados. Não usar para restauração.'};
 }

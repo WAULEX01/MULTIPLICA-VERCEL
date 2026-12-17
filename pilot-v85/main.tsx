@@ -53,7 +53,7 @@ function Pilot(){
   catch{if(gen===generation.current)lock('Consulta indisponível. Entre novamente.');}
  }
  return <div className="pilot-shell">
-  <header className="pilot-top"><img src={logo} alt="IEAD-JOTA"/><div><strong>Multiplica Plus</strong><small>8.5 Original · IEAD-JOTA</small></div><span className="pilot-pill">Homologação</span></header>
+  <header className="pilot-top"><img src={logo} alt="IEAD-JOTA"/><div><strong>Multiplica Plus</strong><small>9.0 Portal · IEAD-JOTA</small></div><span className="pilot-pill">Homologação</span></header>
   <main>
    <div className="pilot-hero"><span>AMBIENTE INDEPENDENTE</span><h1>{state.kind==='ready'?'A paz do Senhor!':'Acesso à homologação'}</h1><p>Cópia dos dados • somente leitura • versão 8.4 preservada</p></div>
    {state.kind==='locked'&&<section className="pilot-card pilot-auth">
@@ -77,7 +77,7 @@ function Pilot(){
      ['Eventos',state.summary.events],['Chamadas sem departamento',state.summary.callsWithoutDepartment]
     ].map(([label,value])=><article className="pilot-card" key={label}><span>{label}</span><strong>{value}</strong></article>)}
     </section>
-    <section className="pilot-card pilot-pending"><h2>O que ainda não está disponível</h2><p>Presenças individuais, radar de ausência, telefones, aniversários, missões e auditoria. Registros sem departamento não são atribuídos a nenhuma equipe.</p><small>Esta página é a ponte de validação, não o painel completo da 8.5.</small></section>
+    <section className="pilot-card pilot-pending"><h2>O que ainda não está disponível</h2><p>Presenças individuais, radar de ausência, telefones, aniversários, missões e auditoria. Registros sem departamento não são atribuídos a nenhuma equipe.</p><small>Esta página é a ponte de validação, não o painel completo da 9.0.</small></section>
    </>}
   </main>
  </div>;

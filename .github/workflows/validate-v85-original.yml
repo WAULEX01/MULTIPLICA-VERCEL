@@ -1,16 +1,16 @@
-name: 8.5 Original - baseline protegida
+name: 9.0 Portal EBD - baseline protegida
 on:
   push:
-    branches: ['integracao/v8.5-original']
+    branches: ['integracao/v9.0-portal-ebd']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: v85-original-validation
+  group: v90-portal-ebd-validation
   cancel-in-progress: true
 jobs:
   baseline:
-    if: github.ref == 'refs/heads/integracao/v8.5-original'
+    if: github.ref == 'refs/heads/integracao/v9.0-portal-ebd'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -38,6 +38,11 @@ jobs:
           const cfg=JSON.parse(fs.readFileSync('vercel.json','utf8'));
           assert.equal(cfg.git.deploymentEnabled,false);
           assert.ok(cfg.buildCommand.includes('process.exit(1)'));
+          assert.equal(JSON.parse(fs.readFileSync('package.json','utf8')).version,'9.0.0');
+          const version=JSON.parse(fs.readFileSync('public/version.json','utf8'));
+          assert.equal(version.appVersion,'v9.0.0');
+          assert.equal(version.dataGeneration,'supabase-master-v800-20260822');
+          assert.equal(version.schemaVersion,11);
           assert.ok(fs.readFileSync('src/main.tsx','utf8').includes('<PreviewDemoApp />'));
           const adapter=fs.readFileSync('src/services/supabase.ts','utf8');
           assert.ok(adapter.includes('preview-offline.invalid'));
@@ -100,7 +105,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: v85-original-navegacao
+          name: v90-portal-ebd-navegacao
           path: artifacts-v85-original/
           if-no-files-found: ignore
           retention-days: 5

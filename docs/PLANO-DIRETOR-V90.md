@@ -1,0 +1,38 @@
+# Multiplica Plus 9.0 — Portal EBD | Plano diretor vigente
+
+## Decisão do responsável (16/12/2026)
+
+A interface Portal EBD passa a chamar-se **Multiplica Plus 9.0** e é a única linha de desenvolvimento futura. Não retomar Aurora, Beta 8.5 ou outras experiências sem decisão expressa do responsável. Preservar essas referências inativas, sem exclusões e sem suspender recursos compartilhados.
+
+## Referências protegidas
+
+| Recurso | Estado |
+|---|---|
+| Produção 8.4, branch main em e0bb71be04ca5dbf562f245535d62940165f87fa | Oficial; não alterar, mesclar, promover ou apontar domínio da 9.0 |
+| Portal EBD, design/v8.5-portal-ebd-experiment em 8e50a0d1d6b55d3ca48ee356ce15a061d192f5c4 | Referência visual histórica imutável |
+| integracao/v8.5-original em e933cedafe6c0e5a3ba550ac8a4f5d8c9f61f128 | Última base integrada; origem direta da 9.0, preservada |
+| integracao/v9.0-portal-ebd | Linha única ativa de desenvolvimento |
+| design/v8.5-preview-jovial (Aurora) e integracao/v8.5-beta | Suspensas para desenvolvimento; não excluir branches/deploys |
+| Supabase multiplica-plus-8 (qaaijdopbuhcfsuvtaew) | Exclusivamente produção 8.4 |
+| Supabase multiplica-plus-85-teste (bbhqzjghgcvxftfhdvdy) | Reutilizar exclusivamente como homologação da 9.0; sem nova instância ou custo |
+| Vercel multiplica-plus-85-lab | Projeto independente previsto; confirmar acesso e ID antes de qualquer publicação; não reutilizar o projeto oficial |
+
+A conferência encontrou ambos os bancos ativos e saudáveis, sem banco independente dedicado a Aurora/Beta. A Vercel não retornou projetos do Multiplica pelo conector nesta sessão, portanto recursos remotos antigos não foram pausados, excluídos ou renomeados. Nada foi alterado em Supabase, Vercel ou produção. Manter o nome técnico do banco de homologação e dos contratos RPC/armazenamento atuais por compatibilidade.
+
+## Marcos e condições de avanço
+
+1. Identidade e versionamento 9.0.0, mantendo aparência, navegação, funcionalidades e proteções da base Portal EBD.
+2. Revalidar build, 101 testes de unidade/contrato, amostras desktop/mobile, SQL descartável e piloto fictício. O caso HTTP integrado que dependia de Postgres permanece pendente se ignorado.
+3. Auditar escopo exclusivo de leitor da função agregada do piloto; a função nominal anterior ainda é autorizada para o leitor previamente habilitado. Não ampliar allowlist nem revogar permissões antigas automaticamente. Validar autorização negativa e dados reais somente agregados, na cópia existente.
+4. Restabelecer acesso à Vercel, confirmar projeto independente e publicar somente pacote estático auditado para homologação, sem custo adicional. Não alterar main, DNS, projeto/aliases oficiais ou permitir deploy automático. Não considerar a prévia pública histórica uma publicação da 9.0.
+5. Testar login real do piloto na cópia, com conta autorizada e sem senhas/tokens no chat/repositório. Nenhuma conexão com banco oficial.
+6. Integrar gradualmente cada módulo da interface Portal EBD por adaptadores com autorização real e escopo por departamento; manter layouts originais, não usar demo como fallback real.
+7. Comparar desempenho e integridade, validar dispositivos, concorrência, conflitos, perda de ACK, fila e recuperação. Antes de qualquer escrita, comprovar backup completo e restauração independente do banco oficial; jamais sobrescrever dados reais em testes.
+8. Somente após aprovação explícita de todas as etapas, decidir eventual promoção a produção. Até lá, 8.4 segue oficial e operacional.
+
+Os protocolos e resultados anteriores continuam aplicáveis: [plano histórico](PLANO-DIRETOR-V85-ORIGINAL.md), [mapa funcional](MAPA-FUNCIONAL-V85-ORIGINAL.md) e [proteção de dados](PROTECAO-DADOS-V85.md). O presente plano substitui apenas a nomenclatura, linha ativa e escolha da interface, não relaxa nenhum requisito de segurança.
+
+## Registro inicial da 9.0
+
+- Alteração de marca da demonstração e piloto: versão 9.0.0 em telas, metadados e auditoria fictícia. Nenhuma migração, alteração de schema, regras de sincronização, dados, CSS visual ou contratos RPC.
+- CI independente ajustada para a branch 9.0. A aprovação exige a suíte completa; a migração de nome não implica publicação nem conexão real.
