@@ -119,7 +119,7 @@ jobs:
               }
             }
           }
-          copyAssets(path.join(src,'assets'),path.join(dest,'assets'));
+          copyAssets(path.join(src,'static'),path.join(dest,'static'));
           const headers=[
             {key:'Cache-Control',value:'no-store'},
             {key:'X-Robots-Tag',value:'noindex, nofollow, noarchive'},
@@ -129,7 +129,7 @@ jobs:
             {key:'Content-Security-Policy',value:"default-src 'self'; connect-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; worker-src 'none'"}
           ];
           fs.writeFileSync(path.join(dest,'vercel.json'),JSON.stringify({headers:[{source:'/(.*)',headers}]},null,2)+'\n');
-          assert.deepEqual(fs.readdirSync(dest).sort(),['assets','index.html','logo.png','vercel.json']);
+          assert.deepEqual(fs.readdirSync(dest).sort(),['index.html','logo.png','static','vercel.json']);
           NODE
       - name: Validar 17 telas desktop e celular com dados ficticios
         env:
