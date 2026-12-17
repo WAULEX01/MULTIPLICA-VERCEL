@@ -15,7 +15,7 @@ A interface Portal EBD passa a chamar-se **Multiplica Plus 9.0** e é a única l
 | design/v8.5-preview-jovial (Aurora) e integracao/v8.5-beta | Suspensas para desenvolvimento; não excluir branches/deploys |
 | Supabase multiplica-plus-8 (qaaijdopbuhcfsuvtaew) | Exclusivamente produção 8.4 |
 | Supabase multiplica-plus-85-teste (bbhqzjghgcvxftfhdvdy) | Reutilizar exclusivamente como homologação da 9.0; sem nova instância ou custo |
-| Vercel multiplica-plus-85-lab | Projeto independente previsto; confirmar acesso e ID antes de qualquer publicação; não reutilizar o projeto oficial |
+| Vercel multiplica-plus-85-lab (prj_Gi14YyFsRsUu4VNnQTlPExMVnU2i) | Laboratório independente confirmado, acesso concedido; apenas preview estático offline da 9.0, sem promoção |
 
 A conferência encontrou ambos os bancos ativos e saudáveis, sem banco independente dedicado a Aurora/Beta. A Vercel não retornou projetos do Multiplica pelo conector nesta sessão, portanto recursos remotos antigos não foram pausados, excluídos ou renomeados. Nada foi alterado em Supabase, Vercel ou produção. Manter o nome técnico do banco de homologação e dos contratos RPC/armazenamento atuais por compatibilidade.
 
@@ -42,3 +42,10 @@ Os protocolos e resultados anteriores continuam aplicáveis: [plano histórico](
 - Fase de autorização exclusiva: auditoria READ ONLY da cópia confirmou totais e ausência de IDs inválidos ou duplicados nos registros elegíveis; proposta de projeção de totais separada, sem elevação de privilégios, testada apenas com fixtures. Arquivos em docs/homologacao-v90/; CI deve confirmar resultado. Nenhuma DDL/DML, usuário, permissão de projeto, deploy ou integração real alterados. Vercel continua sem projetos retornados pelo conector.
 
 - CI 49956621263, commit 59419b5, aprovada integralmente: leitor exclusivo de resumo validado com fixtures PostgreSQL, SQL anterior, builds, laboratório HTTP/fila, 17 telas desktop e mobile e autenticação simulada aprovados. O teste integrado anteriormente ignorado permanece uma limitação. A prova não é migração executável na cópia real e não certifica login real. Restam autorização da equipe Vercel, revisão da migração aditiva isolada, identidade de teste e publicação segura independente.
+
+## Publicação estática de homologação 9.0 — 16/12/2026
+
+- Autorização de acesso à equipe Vercel pessoal restabelecida e projeto independente identificado. O alias do laboratório project-87jnu.vercel.app e a produção do laboratório dpl_GH6mwaE3znFQUXYpcNkjiir5Qac8 permaneceram intactos; nenhum domínio oficial alterado.
+- CI 49957621308 no commit b968dabbb441521a700e51165439b50124463d11 aprovada, incluindo 17 telas desktop e 17 mobile no pacote estático, SQL sintético, login simulado e compilação. O erro de nome da pasta em CI 49957354801 foi corrigido (static em vez de assets). Artefato 17072607870, 22 arquivos; conferência de hashes SHA-1 dos arquivos enviados e dos arquivos na Vercel: 22/22 iguais. Sem service worker, manifest, endpoints, piloto, ou identificadores/chaves dos bancos no pacote; CSP connect-src none e noindex confirmados via HTTP 200.
+- Preview protegido (target null, sem aliases): https://multiplica-plus-85-qyg5oryeh-waulex01s-projects.vercel.app/ — deployment dpl_HHJqH8BGQgSWHZjRzT5w38LQBxA2, READY. Acesso HTTP autenticado à raiz retorna título Multiplica Plus 9.0. O navegador do usuário ainda deve confirmar a visualização real da prévia.
+- Próximos gates: migração aditiva revisada na cópia independente (só agregados), autenticação real segura, integração por módulo, backup restaurável antes de qualquer escrita. Nenhum acesso a registros reais ou ao banco oficial pelo preview publicado; nenhuma promoção a produção.
