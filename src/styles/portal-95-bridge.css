@@ -1,36 +1,99 @@
-/* Adapt the approved Portal EBD shell to the functional Multiplica application. */
+/* Shell do Portal EBD, com controles da aplicação conectados aos handlers existentes. */
 .app-container.preview-demo-shell.mp95-live-shell {
-  --preview-side:260px;
-  display:block;
+  display:block!important;
   min-height:100dvh;
-  background:#f8f5fc;
+  --preview-side:260px;
+  background:var(--mp85-bg);
 }
-.app-container.preview-demo-shell.mp95-live-shell.is-collapsed { --preview-side:74px; }
-.mp95-live-shell .preview-demo-sidebar { top:0; bottom:0; width:var(--preview-side); }
-.mp95-live-shell .preview-demo-sidebar-list { display:grid; gap:5px; }
-.mp95-live-shell .preview-demo-brand { min-height:78px; }
-.mp95-live-shell .preview-demo-sidebar-list .sidebar-menu { margin:0; padding:0; list-style:none; }
-.mp95-live-shell .preview-nav-item { min-height:43px; }
-.mp95-live-shell .sidebar-user { margin-top:auto; }
-.mp95-live-shell .mp85-home { max-width:none; }
+.app-container.preview-demo-shell.mp95-live-shell.is-collapsed {--preview-side:74px}
+.mp95-live-shell .preview-demo-sidebar {
+  top:0;bottom:0;left:0;width:var(--preview-side);
+  display:flex;flex-direction:column;overflow-y:auto;
+}
+.mp95-live-shell .preview-demo-sidebar-list {display:grid;gap:3px;padding:14px 11px}
+.mp95-live-shell .mp85-nav-group {display:grid;gap:3px;margin:4px 0 11px}
+.mp95-live-shell .mp85-nav-group h3 {
+  display:block;font-size:.66rem!important;line-height:1.4!important;
+  font-weight:800!important;letter-spacing:.045em;text-transform:uppercase;
+  color:#80678b!important;margin:7px 9px 4px!important;
+}
+.mp95-live-shell.is-collapsed .mp85-nav-group h3 {display:none}
+.mp95-live-shell .preview-nav-item {
+  display:flex;align-items:center;gap:12px;min-width:0;
+  font-size:.86rem!important;line-height:1.3!important;font-weight:730!important;
+}
+.mp95-live-shell .mp95-nav-badge {
+  margin-left:auto;border-radius:20px;padding:3px 7px;font-size:.65rem;
+  background:#fce8ee;color:#a33b53;
+}
+.mp95-live-shell .mp95-account {
+  margin:auto 12px 8px;padding:12px 3px 4px;border-top:1px solid #eadcf0;
+  display:grid;gap:5px;color:#4b3156;
+}
+.mp95-account-name {display:grid;gap:3px;overflow-wrap:anywhere}
+.mp95-account-name strong {font-size:.87rem}
+.mp95-account-name small {font-size:.72rem;color:#796884}
+.mp95-live-shell .mp95-account button {
+  background:transparent!important;border:0!important;display:flex;align-items:center;
+  gap:8px;padding:7px;text-align:left;color:#713181!important;font-size:.78rem;cursor:pointer;
+}
+.mp95-live-shell .preview-demo-collapse {flex-shrink:0}
+.mp95-live-shell .mp95-live-topbar {
+  display:flex;align-items:center;justify-content:space-between;
+  position:fixed;top:0;left:var(--preview-side);right:0;width:auto;
+  height:72px;padding:12px clamp(14px,2.3vw,28px);
+  z-index:110;background:#fff;border-bottom:1px solid #ead9f1;
+}
+.mp95-header-tools {display:flex;align-items:center;gap:12px;min-width:0}
+.mp95-version {font-size:.7rem;font-weight:750;color:#713181;white-space:nowrap}
+.mp95-tools {position:relative}
+.mp95-tools summary {
+  display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;
+  border:1px solid #e6d5ed;border-radius:11px;padding:9px 11px;
+  background:#faf6fc;color:#59336a;font-size:.78rem;font-weight:750;
+}
+.mp95-tools summary::-webkit-details-marker {display:none}
+.mp95-tools-panel {
+  position:absolute;right:0;top:calc(100% + 8px);width:min(290px,85vw);
+  background:#fff;color:#38283f;border:1px solid #e7dcec;border-radius:16px;
+  padding:14px;box-shadow:0 12px 32px #38204424;display:grid;gap:8px;z-index:200;
+}
+.mp95-tools-panel strong,.mp95-tools-panel label {font-size:.8rem;overflow-wrap:anywhere}
+.mp95-tools-panel label {display:grid;gap:5px}
+.mp95-tools-panel select {width:100%;min-width:0;padding:8px;border:1px solid #e5d6ec;border-radius:9px;background:#fff;color:#38283f}
+.mp95-live-shell .mp95-tools-panel button {
+  display:flex;align-items:center;gap:9px;padding:9px;border:0!important;
+  background:#f8f3fb!important;color:#59336a!important;border-radius:9px;font-size:.8rem;cursor:pointer;
+}
+.mp95-live-shell .main-content {
+  position:relative!important;margin-left:var(--preview-side)!important;
+  width:calc(100% - var(--preview-side))!important;max-width:none!important;
+  padding:calc(72px + clamp(12px,1.6vw,24px)) clamp(12px,1.6vw,24px) 28px!important;
+  min-width:0;overflow-x:clip;
+}
+.mp95-test-tools {margin:0 0 12px;color:#796884;font-size:.78rem}
+.mp95-test-tools summary {cursor:pointer;font-weight:700;padding:5px 0}
+.mp95-live-shell .test-mode-bar {margin:8px 0!important}
 @media(min-width:961px) {
-  .mp95-live-shell .mp95-live-topbar {
-    position:fixed!important; top:0!important; left:var(--preview-side)!important;
-    width:calc(100% - var(--preview-side))!important; height:72px!important;
-    background:#fff!important; border-bottom:1px solid #ead9f1!important;
-    box-shadow:none!important; z-index:100;
-    padding:12px clamp(14px,2.3vw,28px)!important;
-  }
-  .mp95-live-shell .main-content {
-    position:relative!important; margin-left:var(--preview-side)!important;
-    width:calc(100% - var(--preview-side))!important;
-    max-width:none!important; padding:clamp(12px,1.6vw,24px)!important;
-    padding-top:calc(72px + clamp(12px,1.6vw,24px))!important;
-  }
-  .mp95-live-shell .preview-demo-sidebar { display:flex!important; }
+  .mp95-live-shell .preview-demo-sidebar {display:flex!important}
+  .mp95-live-shell .preview-demo-mobile-nav,.mp95-live-shell .preview-demo-more-layer {display:none!important}
 }
 @media(max-width:960px) {
-  .app-container.preview-demo-shell.mp95-live-shell { --preview-side:0px; }
-  .mp95-live-shell .preview-demo-sidebar { display:none!important; }
-  .mp95-live-shell .main-content { margin-left:0!important; width:100%!important; padding:12px 10px 100px!important; }
+  .app-container.preview-demo-shell.mp95-live-shell {--preview-side:0px}
+  .mp95-live-shell .preview-demo-sidebar {display:none!important}
+  .mp95-live-shell .mp95-live-topbar {height:64px;min-height:64px;padding:8px 12px}
+  .mp95-live-shell .main-content {padding:76px 10px calc(100px + env(safe-area-inset-bottom))!important}
+  .mp95-live-shell .preview-demo-mobile-nav {display:flex!important}
+  .mp95-version {font-size:.62rem}
 }
+@media(max-width:480px) {
+  .mp95-tools summary span {display:none}
+  .mp95-header-tools {gap:6px}
+  .mp95-live-shell .preview-demo-topbar-brand img {width:30px;height:30px}
+  .mp95-live-shell .preview-demo-topbar-brand {gap:7px}
+  .mp95-live-shell .preview-demo-topbar-brand strong {font-size:.9rem}
+  .mp95-live-shell .preview-demo-topbar-brand small {font-size:.62rem}
+}
+:root[data-theme=dark] .mp95-live-shell .mp95-live-topbar,
+:root[data-theme=dark] .mp95-live-shell .mp95-tools-panel,
+:root[data-theme=dark] .mp95-live-shell .preview-demo-sidebar {background:#252440;color:#f2e8fa;border-color:#574568}

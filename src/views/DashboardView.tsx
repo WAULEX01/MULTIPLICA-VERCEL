@@ -659,7 +659,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
   const growthDatalabelsPlugins = useMemo(() => [growthDatalabelsPlugin], [growthDatalabelsPlugin]);
 
   return (
-    <div className="page-container animate-fade mp95-dashboard-page">
+    <div className="page-container animate-fade mp85-dashboard">
       {/* TypeUI: improved heading hierarchy */}
       <div className="view-header mb-8">
         <div>
@@ -675,64 +675,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
         )}
       </div>
 
-      <section className="card card-elevated mb-8" aria-labelledby="recent-members-heading">
-        <div className="flex justify-between items-start gap-4 flex-wrap mb-6">
-          <div>
-            <p className="text-sm font-semibold text-primary mb-1">{greeting.text}</p>
-            <h2 id="recent-members-heading" className="text-xl font-bold mb-1 flex items-center gap-2">
-              <Sparkles size={20} className="text-primary" aria-hidden="true" />
-              Novos integrantes
-            </h2>
-            <p className="subtitle m-0">
-              {recentPeopleDepartmentFilter
-                ? `Boas-vindas aos últimos cadastrados em ${recentPeopleDepartmentFilter}.`
-                : 'Boas-vindas aos últimos integrantes cadastrados em todos os departamentos.'}
-            </p>
-          </div>
-          <span className="badge badge-active" aria-label={`${recentPeople.length} integrantes cadastrados no escopo atual`}>
-            {recentPeople.length} cadastrados
-          </span>
+      <section className="card card-elevated mp85-recent-panel" aria-labelledby="recent-members-heading">
+        <p className="mp85-recent-greeting">{greeting.text}</p>
+        <div className="mp85-recent-summary">
+          <span className="mp85-recent-symbol"><Sparkles size={21} aria-hidden="true"/></span>
+          <div className="mp85-recent-heading"><h2 id="recent-members-heading">Novos integrantes</h2>
+            <p>{recentPeopleDepartmentFilter || 'Todos os departamentos'}</p></div>
+          <div className="mp85-recent-total"><strong>{recentPeople.length}</strong><span>cadastrados</span></div>
         </div>
-
-        {recentPeople.length === 0 ? (
-          <p className="text-sm text-muted m-0">Ainda não há integrantes cadastrados neste departamento.</p>
-        ) : (
-          <>
-            <ol id="recent-members-list" className="grid grid-cols-1 md:grid-cols-2 gap-3 m-0 p-0" aria-label="Integrantes cadastrados recentemente">
-              {visibleRecentPeople.map(person => (
-                <li key={person.id} className="list-none flex items-center justify-between gap-3 p-4 rounded-xl border" style={{ background: 'var(--power-raised)', borderColor: 'var(--border-color)' }}>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate m-0">{person.name}</p>
-                    <p className="text-xs text-muted mt-0.5 mb-0 truncate">
-                      {person.role} • {recentPeopleDepartmentFilter || person.department}
-                    </p>
-                  </div>
-                  <time className="text-xs text-muted whitespace-nowrap" dateTime={person.createdAt || person.startDate}>
-                    {formatRegistrationDate(person.createdAt || person.startDate)}
-                  </time>
-                </li>
-              ))}
-            </ol>
-
-            {hasMoreRecentPeople && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm mt-5"
-                style={{ minHeight: '44px' }}
-                aria-expanded={showAllRecentPeople}
-                aria-controls="recent-members-list"
-                onClick={() => setShowAllRecentPeople(current => !current)}
-              >
-                {showAllRecentPeople ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-                {showAllRecentPeople ? 'Mostrar somente os 20 últimos' : `Ver todos os ${recentPeople.length} cadastrados`}
-              </button>
-            )}
-          </>
-        )}
+        {recentPeople.length ? <>
+          <ol className="mp85-recent-list" aria-label="Integrantes cadastrados recentemente">
+            {visibleRecentPeople.map(person => <li key={person.id}>
+              <span className="mp85-recent-avatar" aria-hidden="true">{person.name.trim().charAt(0).toUpperCase()}</span>
+              <div className="mp85-recent-person"><strong>{person.name}</strong>
+                <span>{person.role} · {recentPeopleDepartmentFilter || person.department}</span></div>
+              <time dateTime={person.createdAt || person.startDate}>{formatRegistrationDate(person.createdAt || person.startDate)}</time>
+            </li>)}
+          </ol>
+          {hasMoreRecentPeople && <button type="button" className="mp85-recent-more"
+            aria-expanded={showAllRecentPeople} onClick={() => setShowAllRecentPeople(v => !v)}>
+            {showAllRecentPeople ? 'Mostrar somente os 20 últimos' : `Ver todos os ${recentPeople.length} cadastrados`}
+            {showAllRecentPeople ? <ChevronUp size={18}/> : <ChevronDown size={18}/>}
+          </button>}
+        </> : <p className="mp85-recent-empty">Nenhum integrante cadastrado no escopo atual.</p>}
       </section>
 
       {/* TypeUI: stats cards with consistent spacing */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8 mp85-dashboard-stats">
         {/* Total de Membros */}
         <div className="card card-elevated flex items-center gap-5 p-6">
           <div className="avatar avatar-lg bg-primary/10 text-primary flex items-center justify-center">

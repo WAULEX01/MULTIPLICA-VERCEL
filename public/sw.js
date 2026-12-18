@@ -1,5 +1,5 @@
-// Service Worker — Multiplica Plus v9.5.0
-const CACHE_NAME = 'multiplica-plus-v9.5.0-release-v1';
+// Service Worker — Multiplica Plus v9.5.1
+const CACHE_NAME = 'multiplica-plus-v9.5.1-release-v1';
 const ASSETS = [
   '/index.html',
   '/manifest.json?v=brand-827',

@@ -19,14 +19,14 @@
     <script>
       const isLocalPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
       if ('serviceWorker' in navigator && !isLocalPreview) {
-        // v9.5.0: mantém o Service Worker e os assets da interface atualizados.
+        // v9.5.1: mantém o Service Worker e os assets da interface atualizados.
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js?v=950-release')
+          navigator.serviceWorker.register('/sw.js?v=951-release')
             .then(reg => {
-              console.log('[SW v9.5.0] registrado', reg.scope);
+              console.log('[SW v9.5.1] registrado', reg.scope);
               reg.update().catch(() => {});
             })
-            .catch(err => console.error('[SW v9.5.0] falha no registro:', err));
+            .catch(err => console.error('[SW v9.5.1] falha no registro:', err));
         });
       } else if ('serviceWorker' in navigator && isLocalPreview) {
         navigator.serviceWorker.getRegistrations().then(registrations => {

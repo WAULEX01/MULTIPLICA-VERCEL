@@ -115,7 +115,10 @@ import {
   Sun,
   Moon,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  Menu,
+  X,
+  MoreHorizontal
 } from 'lucide-react';
 
 // A v8 usa sessão individual no Supabase; nenhuma chave compartilhada fica no frontend.
@@ -206,7 +209,6 @@ export default function App() {
   });
   const [currentView, setCurrentView] = useState<string>('inicio');
   const [targetDepartmentFilter, setTargetDepartmentFilter] = useState<string | undefined>(undefined);
-  const [showAddMenu, setShowAddMenu] = useState(false);
   const [quickAddModal, setQuickAddModal] = useState<{ open: boolean; type: 'membro' | 'departamento' }>({ open: false, type: 'membro' });
   const [chatOpen, setChatOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -2232,126 +2234,13 @@ export default function App() {
         </div>
       )}
 
-      {/* 0. Top Bar for Desktop (white, fixed, professional layout) */}
-      <header className="desktop-topbar mp95-live-topbar">
-        <div className="topbar-brand mp95-topbar-page">
-          <div className="mp95-page-icon" aria-hidden="true">{menuItems.find(item => item.id === currentView)?.icon}</div>
-          <div className="topbar-title">
-            <h1>{menuItems.find(item => item.id === currentView)?.label || 'Início'}</h1>
-            <span className="topbar-subtitle">Multiplica Plus · IEAD-JOTA <span className="topbar-version" title={lastSyncedAt ? `Última sincronização: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando primeira sincronização'}>{APP_VERSION_LABEL} • {isOnline ? 'Supabase' : 'Offline'} {serverRevision || '—'}</span></span>
-          </div>
+      {/* Navegação e barra do Portal EBD */}
+      <aside className="preview-demo-sidebar" aria-label="Navegação principal">
+        <div className="preview-demo-brand">
+          <img src="/logo.png" alt="Multiplica Plus" />
+          {!sidebarCollapsed && <div><strong>Multiplica Plus</strong><small>Portal 9.5</small></div>}
         </div>
-
-        {/* Actions */}
-        <div className="topbar-actions">
-          <button
-            type="button"
-            className="btn btn-icon btn-outline desktop-sidebar-toggle"
-            onClick={() => setSidebarCollapsed((current) => !current)}
-            aria-label={sidebarCollapsed ? 'Expandir navegação lateral' : 'Recolher navegação lateral'}
-            title={sidebarCollapsed ? 'Expandir navegação lateral' : 'Recolher navegação lateral'}
-          >
-            {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-          </button>
-          {/* Online box */}
-          {onlineProfiles.length > 0 && (
-            <div className="topbar-online">
-              <span className="topbar-label">
-                <span className="topbar-dot" /> {onlineProfiles.length} online
-              </span>
-              <div className="topbar-online-names">
-                {onlineProfiles.slice(0, 3).map(p => (
-                  <span key={p.id} className="badge badge-active">{p.name}</span>
-                ))}
-                {onlineProfiles.length > 3 && (
-                  <span className="badge" style={{ background: 'var(--color-neutral-100)', color: 'var(--color-text-muted)', border: '1px solid var(--border-color)' }}>
-                    +{onlineProfiles.length - 3}
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Divider */}
-          <div className="topbar-divider" />
-
-          {/* Department */}
-          <div className="topbar-field">
-            <span className="topbar-label">Departamento</span>
-            {canUserSelectDepartment(activeSession, db) ? (
-              <select
-                value={activeSession?.department || ''}
-                onChange={e => handleSwitchSessionDepartment(e.target.value)}
-                className="form-control"
-                title="Departamento ativo"
-              >
-                <option value="">GERAL</option>
-                {getUserAllowedDepartments(activeSession, db).map(d => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-              </select>
-            ) : (
-              <span className="badge badge-active"> {activeSession?.department ? `Dept: ${activeSession.department}` : 'GERAL'} </span>
-            )}
-          </div>
-
-          {/* Role */}
-          <div className="topbar-field">
-            <span className="topbar-label">Perfil</span>
-            <span className="badge badge-active"> {activeSession?.role === 'Pastor Admin' || activeSession?.role === 'Pastor' ? 'Pr.' : activeSession?.role || ''} </span>
-          </div>
-
-          {/* Divider */}
-          <div className="topbar-divider" />
-
-          {/* Theme toggle (dia/noite) */}
-          <button
-            className="btn btn-icon btn-outline"
-            onClick={handleToggleTheme}
-            title={theme === 'dark' ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro'}
-          >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-
-          {/* Chat button */}
-          <button
-            className="btn btn-primary btn-small"
-            onClick={() => setChatOpen(!chatOpen)}
-            title="Chat global"
-          >
-            <MessageCircle size={16} />
-            <span>Chat ({onlineProfiles.length} online)</span>
-          </button>
-
-          {/* Quick Add */}
-          {(activeSession?.role === 'Pastor Admin' || activeSession?.role === 'Pastor' || activeSession?.role === 'Secretaria Geral') && (
-            <button
-              className="btn btn-icon btn-primary"
-              onClick={() => setShowAddMenu(!showAddMenu)}
-              title="Adicionar"
-            >
-              <Plus size={16} />
-            </button>
-          )}
-
-          {/* Logout */}
-          <button
-            className="btn btn-ghost btn-small"
-            onClick={handleLogout}
-            title="Sair"
-          >
-            <LogOut size={15} /> Sair
-          </button>
-        </div>
-      </header>
-
-      {/* 1. Sidebar for Desktop */}
-      <aside className="sidebar preview-demo-sidebar" aria-label="Navegação principal">
-        <div className="mp95-sidebar-brand preview-demo-brand">
-          <img src="logo.png" alt="Multiplica Plus" />
-          {!sidebarCollapsed && <div><strong>Multiplica Plus</strong><small>Portal EBD · 9.5</small></div>}
-        </div>
-        <nav className="mp95-sidebar-navigation preview-demo-sidebar-list" aria-label="Áreas do aplicativo">
+        <nav className="preview-demo-sidebar-list" aria-label="Áreas do aplicativo">
           {[
             { label: 'Visão geral', ids: ['inicio', 'dashboard'] },
             { label: 'Ministério', ids: ['presenca', 'membros', 'departamentos'] },
@@ -2362,155 +2251,60 @@ export default function App() {
           ].map(group => {
             const items = group.ids.map(id => filteredMenuItems.find(item => item.id === id)).filter(item => item !== undefined);
             if (!items.length) return null;
-            return <section className="mp95-nav-group mp85-nav-group" key={group.label}>
-              <h2>{group.label}</h2>
-              <ul className="sidebar-menu">
-                {items.map(item => (
-                  <li key={item.id}>
-                    <button type="button" className={`sidebar-link preview-nav-item ${currentView === item.id ? 'active' : ''}`}
-                      onClick={() => setCurrentView(item.id)}
-                      aria-current={currentView === item.id ? 'page' : undefined}
-                      aria-label={item.label} title={item.label}>
-                      {item.icon}<span>{item.label}</span>
-                      {item.badge && radarCount > 0 && <span className="badge badge-danger">{radarCount}</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+            return <section className="mp85-nav-group" key={group.label}>
+              <h3>{group.label}</h3>
+              {items.map(item => <button type="button" key={item.id}
+                className={`preview-nav-item ${currentView === item.id ? 'active' : ''}`}
+                onClick={() => setCurrentView(item.id)}
+                aria-current={currentView === item.id ? 'page' : undefined}
+                aria-label={item.label} title={item.label}>
+                {item.icon}<span>{item.id === 'dashboard' ? 'Painel geral' : item.id === 'presenca' ? 'Chamadas' : item.label}</span>
+                {item.badge && radarCount > 0 && <b className="mp95-nav-badge">{radarCount}</b>}
+              </button>)}
             </section>;
           })}
         </nav>
-
-        <div
-          className="sidebar-user"
-          aria-label={`${session?.name || ''}, ${activeSession?.role || ''}`}
-          title={`${session?.name || ''} — ${activeSession?.role || ''}`}
-          data-initials={(session?.name || '').split(' ').map(part => part[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()}
-        >
-          <span className="sidebar-user-name">{session?.name || ''}</span>
-          <span className="sidebar-user-role">{activeSession?.role || ''}</span>
-          <button className="sidebar-logout" onClick={handleLogout} title="Sair">
-            <LogOut size={14} /> <span>Sair</span>
-          </button>
-          {isAdmin && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-small"
-              style={{ width: '100%', marginTop: '0.85rem', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.35rem' }}
-              onClick={downloadAuditBackup}
-            >
-              Baixar Auditoria
-            </button>
-          )}
+        <div className="mp95-account">
+          {!sidebarCollapsed && <div className="mp95-account-name"><strong>{session?.name}</strong><small>{activeSession?.role}</small></div>}
+          <button type="button" onClick={handleLogout} title="Sair" aria-label="Sair"><LogOut size={17}/>{!sidebarCollapsed && 'Sair'}</button>
+          {isAdmin && !sidebarCollapsed && <button type="button" onClick={downloadAuditBackup}>Baixar auditoria</button>}
         </div>
+        <button type="button" className="preview-demo-collapse" onClick={() => setSidebarCollapsed(v => !v)}
+          aria-label={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}>
+          {sidebarCollapsed ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}
+          {!sidebarCollapsed && 'Recolher menu'}
+        </button>
       </aside>
 
-      {/* 2. Top Header for Mobile */}
-      <header className="mobile-header">
-        <div className="mobile-header-brand">
-          <img src="logo.png" alt="Multiplica Plus" />
-          <div className="mobile-header-title">
-            <h1>Multiplica PLUS</h1>
-            <span>
-              IEAD - JOTA <span className="mobile-header-version" title={lastSyncedAt ? `Última sincronização: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando primeira sincronização'}>{APP_VERSION_LABEL} • {isOnline ? 'Supabase' : 'Offline'} {serverRevision || '—'}</span>
-            </span>
-          </div>
+      <header className="preview-demo-topbar mp95-live-topbar">
+        <div className="preview-demo-topbar-brand">
+          <img src="/logo.png" alt="" />
+          <div><strong>{menuItems.find(item => item.id === currentView)?.label || 'Início'}</strong>
+            <small>Multiplica Plus · IEAD-JOTA</small></div>
         </div>
-
-        {/* Back to Início button — shown inline in header when not on inicio view */}
-        {currentView !== 'inicio' && activeSession && (
-          <button
-            className="btn btn-secondary btn-small"
-            onClick={() => {
-              setTargetDepartmentFilter(undefined);
-              setCurrentView('inicio');
-            }}
-          >
-            ← Início
-          </button>
-        )}
-
-        <div className="mobile-header-actions">
-          {/* Theme Toggle Button (dia/noite) */}
-          <button
-            className="btn btn-icon btn-outline"
-            onClick={handleToggleTheme}
-            title={theme === 'dark' ? 'Modo Claro' : 'Modo Escuro'}
-          >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-
-          {/* Chat Toggle Button */}
-          <button
-            className={`btn btn-icon ${chatOpen ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => setChatOpen(!chatOpen)}
-            title="Chat global"
-          >
-            <MessageSquare size={16} />
-            {onlineProfiles.length > 0 && (
-              <span className="mobile-badge-count">{onlineProfiles.length}</span>
-            )}
-          </button>
-
-          {/* Quick Add Button (Pastor/Pastor Admin/Secretaria only) */}
-          {(activeSession?.role === 'Pastor Admin' || activeSession?.role === 'Pastor' || activeSession?.role === 'Secretaria Geral') && (
-            <button
-              className={`btn btn-icon ${showAddMenu ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => setShowAddMenu(!showAddMenu)}
-              title="Adicionar"
-            >
-              <Plus size={16} />
-            </button>
-          )}
-
-          {/* Quick Add Dropdown (appears below header when showAddMenu is true) */}
-          {showAddMenu && (
-            <div className="quick-add-menu">
-              <button 
-                className="btn btn-primary btn-small"
-                onClick={() => {
-                  setQuickAddModal({ open: true, type: 'membro' });
-                  setShowAddMenu(false);
-                }}
-              >
-                + Membro / Líder
-              </button>
-              {(activeSession?.role === 'Pastor Admin' || activeSession?.role === 'Pastor') && (
-                <button 
-                  className="btn btn-secondary btn-small"
-                  onClick={() => {
-                    setQuickAddModal({ open: true, type: 'departamento' });
-                    setShowAddMenu(false);
-                  }}
-                >
-                  + Departamento
-                </button>
-              )}
+        <div className="mp95-header-tools">
+          <span className="mp95-version" title={lastSyncedAt ? `Última sincronização: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando sincronização'}>{APP_VERSION_LABEL} · {isOnline ? 'Online' : 'Offline'}</span>
+          <details className="mp95-tools">
+            <summary aria-label="Abrir controles do aplicativo"><MoreHorizontal size={21}/><span>Controles</span></summary>
+            <div className="mp95-tools-panel">
+              <strong>{session?.name} · {activeSession?.role}</strong>
+              {!canUserSelectDepartment(activeSession, db) && <span>Departamento · {activeSession?.department || 'Geral'}</span>}
+              {canUserSelectDepartment(activeSession, db) && <label>Departamento
+                <select value={activeSession?.department || ''} onChange={e => handleSwitchSessionDepartment(e.target.value)}>
+                  <option value="">GERAL</option>
+                  {getUserAllowedDepartments(activeSession, db).map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </label>}
+              <button type="button" onClick={handleToggleTheme}>{theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>} {theme === 'dark' ? 'Modo claro' : 'Modo escuro'}</button>
+              <button type="button" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setChatOpen(!chatOpen); }}><MessageCircle size={17}/> Chat ({onlineProfiles.length} online)</button>
+              {(activeSession?.role === 'Pastor Admin' || activeSession?.role === 'Pastor' || activeSession?.role === 'Secretaria Geral') &&
+                <button type="button" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setQuickAddModal({open:true,type:'membro'}); }}><Plus size={17}/> Adicionar membro</button>}
+              {(activeSession?.role === 'Pastor Admin' || activeSession?.role === 'Pastor') &&
+                <button type="button" onClick={e => { e.currentTarget.closest('details')?.removeAttribute('open'); setQuickAddModal({open:true,type:'departamento'}); }}><Plus size={17}/> Adicionar departamento</button>}
+              {isAdmin && <button type="button" onClick={downloadAuditBackup}>Baixar auditoria</button>}
+              <button type="button" onClick={handleLogout}><LogOut size={17}/> Sair</button>
             </div>
-          )}
-
-          {canUserSelectDepartment(activeSession, db) && (
-            <select
-              value={activeSession?.department || ''}
-              onChange={e => handleSwitchSessionDepartment(e.target.value)}
-              className="mobile-dept-select"
-            >
-              <option value="">GERAL</option>
-              {getUserAllowedDepartments(activeSession, db).map(d => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-            </select>
-          )}
-          <span className="badge badge-active mobile-role-badge">
-            {activeSession?.role === 'Pastor Admin' || activeSession?.role === 'Pastor' ? 'Pr.' : activeSession?.role || ''}
-          </span>
-          <button 
-            className="btn btn-icon btn-ghost mobile-logout"
-            onClick={handleLogout}
-            title="Sair"
-          >
-            <LogOut size={16} />
-          </button>
+          </details>
         </div>
       </header>
 
@@ -2526,6 +2320,7 @@ export default function App() {
         )}
         {/* Test Simulation Bar for Pastor Wagner */}
         {session?.code === 'PASTOR_WAGNER' && (
+          <details className="mp95-test-tools"><summary>Visualização de perfis</summary>
           <div className="test-mode-bar">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               <span className="test-mode-badge">
@@ -2585,84 +2380,34 @@ export default function App() {
                 </button>
               )}
             </div>
-          </div>
+          </div></details>
         )}
         <Suspense fallback={<div className="page-container" role="status" aria-live="polite">Carregando tela…</div>}>
           {renderView()}
         </Suspense>
       </main>
 
-      {/* 4. Bottom Nav for Mobile — mobile-first premium */}
-      {mobileMoreOpen && (
-        <div className="mobile-more-layer" role="presentation">
-          <button
-            type="button"
-            className="mobile-more-backdrop"
-            aria-label="Fechar menu Mais"
-            onClick={() => setMobileMoreOpen(false)}
-          />
-          <section className="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="Mais opções">
-            <div className="mobile-more-handle" />
-            <div className="mobile-more-header">
-              <div>
-                <strong>Mais</strong>
-                <span>Outras áreas do Multiplica Plus</span>
-              </div>
-              <button type="button" className="mobile-more-close" onClick={() => setMobileMoreOpen(false)} aria-label="Fechar">×</button>
-            </div>
-            <div className="mobile-more-grid">
-              {filteredMenuItems
-                .filter(item => !['inicio', 'membros', 'presenca', 'radar'].includes(item.id))
-                .map(item => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    className={`mobile-more-item ${currentView === item.id ? 'active' : ''}`}
-                    onClick={() => {
-                      setCurrentView(item.id);
-                      setMobileMoreOpen(false);
-                    }}
-                  >
-                    <span className="mobile-more-icon">{item.icon}</span>
-                    <span>{item.label}</span>
-                    {item.badge && radarCount > 0 && <b className="mobile-more-badge">{radarCount}</b>}
-                  </button>
-                ))}
-            </div>
-          </section>
-        </div>
-      )}
-
-      <nav className="mobile-nav mobile-nav-premium" aria-label="Navegação móvel">
-        {filteredMenuItems
-          .filter(item => ['inicio', 'membros', 'presenca', 'radar'].includes(item.id))
-          .map(item => (
-            <button
-              type="button"
-              key={item.id}
-              className={`mobile-nav-item ${currentView === item.id ? 'active' : ''}`}
-              onClick={() => {
-                setCurrentView(item.id);
-                setMobileMoreOpen(false);
-              }}
-              aria-current={currentView === item.id ? 'page' : undefined}
-            >
-              <span className="mobile-nav-icon">{item.icon}</span>
-              <span>{item.label === 'Radar Inteligente' ? 'Radar' : item.label}</span>
-              {item.badge && radarCount > 0 && <b className="mobile-nav-badge">{radarCount}</b>}
-            </button>
-          ))}
-        <button
-          type="button"
-          className={`mobile-nav-item mobile-nav-more ${!['inicio', 'membros', 'presenca', 'radar'].includes(currentView) || mobileMoreOpen ? 'active' : ''}`}
-          onClick={() => setMobileMoreOpen(open => !open)}
-          aria-expanded={mobileMoreOpen}
-          aria-label="Mais opções"
-        >
-          <span className="mobile-more-dots" aria-hidden="true">•••</span>
-          <span>Mais</span>
+      <nav className="preview-demo-mobile-nav" aria-label="Navegação no celular">
+        {filteredMenuItems.filter(item => ['inicio','presenca','membros','radar'].includes(item.id)).map(item =>
+          <button type="button" key={item.id} className={`preview-nav-item ${currentView === item.id ? 'active' : ''}`}
+            onClick={() => {setCurrentView(item.id); setMobileMoreOpen(false);}}
+            aria-current={currentView === item.id ? 'page' : undefined}>
+            {item.icon}<span>{item.id === 'presenca' ? 'Chamadas' : item.id === 'radar' ? 'Radar' : item.label}</span>
+          </button>)}
+        <button type="button" className="preview-nav-item" onClick={() => setMobileMoreOpen(v => !v)} aria-expanded={mobileMoreOpen}>
+          <Menu size={20}/><span>Mais</span>
         </button>
       </nav>
+      {mobileMoreOpen && <div className="preview-demo-more-layer">
+        <button type="button" className="preview-demo-more-backdrop" aria-label="Fechar menu" onClick={() => setMobileMoreOpen(false)}/>
+        <section className="preview-demo-more-panel" role="dialog" aria-modal="true" aria-label="Outras telas">
+          <div className="preview-demo-more-header"><strong>Outras telas</strong><button type="button" onClick={() => setMobileMoreOpen(false)} aria-label="Fechar"><X size={19}/></button></div>
+          <div className="preview-demo-more-grid">
+            {filteredMenuItems.filter(item => !['inicio','presenca','membros','radar'].includes(item.id)).map(item =>
+              <button type="button" key={item.id} className="preview-nav-item" onClick={() => {setCurrentView(item.id);setMobileMoreOpen(false);}}>{item.icon}<span>{item.label}</span></button>)}
+          </div>
+        </section>
+      </div>}
 
       {/* Global Chat Widget — controlled from header */}
       {activeSession && (
