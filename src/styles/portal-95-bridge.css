@@ -66,7 +66,8 @@
   background:#f8f3fb!important;color:#59336a!important;border-radius:9px;font-size:.8rem;cursor:pointer;
 }
 .mp95-live-shell .main-content {
-  position:relative!important;margin-left:var(--preview-side)!important;
+  position:relative!important;margin:0 0 0 var(--preview-side)!important;
+  min-height:100dvh!important;
   width:calc(100% - var(--preview-side))!important;max-width:none!important;
   padding:calc(72px + clamp(12px,1.6vw,24px)) clamp(12px,1.6vw,24px) 28px!important;
   min-width:0;overflow-x:clip;
