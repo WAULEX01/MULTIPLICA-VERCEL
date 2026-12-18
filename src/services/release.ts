@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v9.5.2';
+export const APP_VERSION = 'v9.5.3';
 // A versão exibida tem apenas dois componentes; a revisão interna permite
 // que o PWA reconheça atualizações mesmo após a release v8.3.
 export const APP_VERSION_LABEL = 'VERSÃO 9.5';

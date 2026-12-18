@@ -456,14 +456,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
     const startStr = toISO(weekStart);
     const endStr = toISO(weekEnd);
     const ids = new Set<string>();
-    db.attendances
-      .filter(a => !a.deleted && a.date >= startStr && a.date <= endStr && a.date <= todayStr && (!deptFilter || isSameDepartment(a.department, deptFilter)))
-      .forEach(a => (a.presentIds || []).forEach((id: string) => ids.add(id)));
+    const records = db.attendances.filter(a => !a.deleted && a.date >= startStr && a.date <= endStr && a.date <= todayStr && (!deptFilter || isSameDepartment(a.department, deptFilter)));
+    records.forEach(a => (a.presentIds || []).forEach((id: string) => ids.add(id)));
     const count = activeMembers.filter(m => ids.has(m.id)).length;
     const total = activeMembers.length;
     const pct = total > 0 ? Math.round((count / total) * 100) : 0;
     const fmt = (dt: Date) => `${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
-    return { startStr, endStr, label: `${fmt(weekStart)} – ${fmt(weekEnd)}`, count, total, pct, ids };
+    return { startStr, endStr, label: `${fmt(weekStart)} – ${fmt(weekEnd)}`, count, total, pct, ids, hasRecords: records.length > 0, current: i === 0 };
   });
 
 
@@ -853,44 +852,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* F2 — Novo quadro: Participação por semana */}
         {!isMultiplicador && (
-          <div className="card card-elevated flex flex-col" style={{ height: "420px" }}>
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h3 className="text-lg font-semibold mb-0.5 flex items-center gap-2">
-                  <Users size={18} className="text-purple-600" />
-                  Participação por semana
-                </h3>
-                <p className="subtitle" style={{ margin: 0 }}>Membros únicos presentes em cada semana (≥1 participação)</p>
+          <section className="card card-elevated mp85-week-card" aria-labelledby="mp85-week-title">
+            <header className="mp85-week-header">
+              <span className="mp85-recent-symbol"><Users size={21} aria-hidden="true" /></span>
+              <div><h3 id="mp85-week-title">Participação por semana</h3><p>Membros únicos com pelo menos uma presença</p></div>
+            </header>
+            {activeMembers.length === 0 ? (
+              <p className="mp85-recent-empty">Nenhum membro ativo neste departamento.</p>
+            ) : (
+              <div className="mp85-week-list">
+                {weekParticipation.map(w => (
+                  <article key={w.startStr} className={`mp85-week-row${w.current ? ' is-current' : ''}`}>
+                    <div className="mp85-week-row-top">
+                      <div><strong>{w.label}</strong><small>{w.current ? 'Semana em andamento' : 'Semana encerrada'}</small></div>
+                      {w.hasRecords ? <div className="mp85-week-value"><strong>{w.pct}%</strong><span>{w.count} de {w.total}</span></div> : <span className="mp85-week-no-record">Sem registro</span>}
+                    </div>
+                    {w.hasRecords ? <div className="mp85-week-track" role="progressbar" aria-label={`Participação de ${w.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={w.pct}><span style={{ width: `${w.pct}%` }} /></div> : <div className="mp85-week-track is-unrecorded" aria-hidden="true" />}
+                  </article>
+                ))}
               </div>
-            </div>
-            <div className="flex-1 overflow-y-auto flex flex-col gap-3.5 pr-1">
-              {activeMembers.length === 0 ? (
-                <div className="flex items-center justify-center h-full text-muted">
-                  Nenhum membro ativo neste departamento.
-                </div>
-              ) : (
-                weekParticipation.map(w => (
-
-                  <div key={w.startStr}>
-                    <div className="flex justify-between items-center mb-1">
-                      <span className="text-sm font-semibold text-muted">{w.label}</span>
-                      <span className="text-xs font-bold" style={{ color: w.count > 0 ? "var(--power-orange)" : "var(--power-muted)" }}>
-                        {w.count} de {w.total} ({w.pct}%)
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(15, 23, 42, 0.5)" }}>
-                      <div className="h-full rounded-full" style={{ width: `${w.pct}%`, background: "linear-gradient(90deg, var(--power-orange) 0%, var(--power-orange) 100%)", transition: "width 0.4s" }} />
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+            )}
+            <p className="mp85-week-note">Sem registro não significa ausência. Percentuais calculados com as chamadas registradas até hoje.</p>
+          </section>
         )}
 
         {/* Gráfico de Presença semanal - Não mostra para Multiplicador */}
         {!isMultiplicador && (
-          <div className="card card-elevated flex flex-col" style={{ height: "420px" }}>
+          <div className="card card-elevated flex flex-col mp85-chart-card" style={{ height: "420px" }}>
             <div className="flex justify-between items-start mb-4 flex-wrap gap-3">
               <div>
                 <h3 className="text-lg font-semibold mb-0.5 flex items-center gap-2">
@@ -899,21 +887,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
                 </h3>
                 <p className="subtitle" style={{ margin: 0 }}>Total de presentes por data (todos os departamentos)</p>
               </div>
-              {/* F1: seletor de período */}
-              <div className="flex gap-1.5 items-center">
-                {[1, 2, 3, 4].map(n => (
-                  <button
-                    key={n}
-                    onClick={() => setAttendanceWeeks(n)}
-                    className="px-3 py-1.5 rounded-full text-xs font-bold transition-all"
-                    style={{
-                      color: attendanceWeeks === n ? "#fff" : "var(--power-muted)",
-                      background: attendanceWeeks === n ? "var(--power-orange)" : "rgba(255, 255, 255, 0.05)",
-                    }}
-                  >
-                    {n === 1 ? "Esta" : `${n} sem`}
-                  </button>
-                ))}
+              {/* Seletor de período: intervalos móveis de 7 a 28 dias. */}
+              <div className="mp85-attendance-period">
+                <div className="mp85-attendance-period-heading">
+                  <span>Período do gráfico</span>
+                  <span aria-live="polite">Últimos {attendanceWeeks * 7} dias</span>
+                </div>
+                <div className="mp85-attendance-period-options" role="group" aria-label="Período do gráfico de presenças">
+                  {[1, 2, 3, 4].map(n => (
+                    <button type="button" key={n} aria-pressed={attendanceWeeks === n} onClick={() => setAttendanceWeeks(n)}>
+                      <strong>{n}</strong><span>{n === 1 ? 'semana' : 'semanas'}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
             <div className="flex-1 relative">
