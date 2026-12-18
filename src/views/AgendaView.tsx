@@ -373,7 +373,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({ db, session, onUpdateDat
   };
 
   return (
-    <div className="view-container animate-fade">
+    <div className="view-container animate-fade mp95-agenda-page">
       <div className="view-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h1 className="title" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>

@@ -659,7 +659,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, session, onNav
   const growthDatalabelsPlugins = useMemo(() => [growthDatalabelsPlugin], [growthDatalabelsPlugin]);
 
   return (
-    <div className="page-container animate-fade">
+    <div className="page-container animate-fade mp95-dashboard-page">
       {/* TypeUI: improved heading hierarchy */}
       <div className="view-header mb-8">
         <div>

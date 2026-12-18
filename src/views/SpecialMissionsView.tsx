@@ -188,7 +188,7 @@ export const SpecialMissionsView: React.FC<SpecialMissionsViewProps> = ({ db, se
 
   if (!canManage) {
     return (
-      <div className="animate-fade">
+      <div className="animate-fade mp95-missions-page">
         <div className="view-header">
           <div>
             <h2>Missões Especiais</h2>

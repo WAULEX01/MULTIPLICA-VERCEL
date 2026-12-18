@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 describe('protocolo de release Supabase atual', () => {
+  const packageVersion = JSON.parse(readFileSync('package.json', 'utf8')).version as string;
+  const manifest = JSON.parse(readFileSync('public/version.json', 'utf8'));
   const releaseTs = readFileSync('src/services/release.ts', 'utf8');
   const apiTs = readFileSync('src/services/api.ts', 'utf8');
   const appTsx = readFileSync('src/App.tsx', 'utf8');
@@ -9,7 +11,8 @@ describe('protocolo de release Supabase atual', () => {
   const html = readFileSync('index.html', 'utf8');
 
   it('identifica versão e geração Supabase atuais', () => {
-    expect(releaseTs).toContain("APP_VERSION = 'v8.2.7'");
+    expect(releaseTs).toContain(`APP_VERSION = 'v${packageVersion}'`);
+    expect(manifest.appVersion).toBe(`v${packageVersion}`);
     expect(releaseTs).toContain("DATA_GENERATION = 'supabase-master-v800-20260822'");
     expect(releaseTs).toContain('SCHEMA_VERSION = 11');
   });
@@ -33,8 +36,9 @@ describe('protocolo de release Supabase atual', () => {
   });
 
   it('mantém service worker atualizado e fallback offline do app shell', () => {
-    expect(sw).toContain("const CACHE_NAME = 'multiplica-plus-v8.2.7-update-v1'");
+    expect(sw).toContain(`const CACHE_NAME = 'multiplica-plus-v${packageVersion}-release-v1'`);
     expect(sw).toContain("caches.match('/index.html')");
-    expect(html).toContain("register('/sw.js?v=827-update')");
+    const releaseTag = packageVersion.split('.').join('');
+    expect(html).toContain(`register('/sw.js?v=${releaseTag}-release')`);
   });
 });

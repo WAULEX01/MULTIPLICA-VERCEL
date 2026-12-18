@@ -195,7 +195,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
   };
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade mp95-reports-page">
       <div className="view-header">
         <div>
           <h2>Relatórios & Planilhas</h2>

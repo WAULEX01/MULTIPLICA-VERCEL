@@ -13,6 +13,9 @@ import {
   ClipboardCheck,
   Crosshair,
   Download,
+  HeartHandshake,
+  ArrowRight,
+  ChevronRight,
   Settings,
   Sparkles,
   Users,
@@ -211,122 +214,91 @@ export const InicioView: React.FC<InicioViewProps> = ({ db, session, onNavigate,
     }
   };
 
+  const primaryIds = ['presenca', 'membros', 'dashboard', 'radar'];
+  const primary = allowedButtons.filter(item => primaryIds.includes(item.id));
+  const secondary = allowedButtons.filter(item => !primaryIds.includes(item.id));
+
   return (
-    <div className="page-container power-home">
-      <section className="power-home-hero section-gap" aria-labelledby="inicio-title">
-        <div className="power-eyebrow">IEAD JOTA / PAINEL MINISTERIAL</div>
-        <div className="view-header power-home-heading">
-          <div className="view-header-main">
-            <div className="avatar avatar-lg power-avatar" aria-hidden="true">
-              {getInitials(session.name)}
-            </div>
-            <div>
-              <h1 id="inicio-title" className="page-title">Olá, {session.name}!</h1>
-              <div className="power-profile-line">
-                <span>{session.role}</span>
-                {session.department && <span className="badge badge-primary">{session.department}</span>}
-              </div>
-            </div>
-          </div>
-          <div className="power-header-actions">
-            <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('tutorial')}>
-              <BookOpen size={16} aria-hidden="true" />
-              <span>Abrir tutorial</span>
+    <div className="page-container mp95-home">
+      <header className="mp95-hero" aria-labelledby="inicio-title">
+        <div className="mp95-hero-content">
+          <span className="mp95-eyebrow">IEAD-JOTA · CENTRAL MINISTERIAL</span>
+          <h1 id="inicio-title">A paz do Senhor!</h1>
+          <p>{session.name} · {session.role}</p>
+          <p className="mp95-hero-description">{greeting.text} {greeting.subtext}</p>
+          <div className="mp95-hero-buttons">
+            {primary.some(item => item.id === 'presenca') && (
+              <button type="button" className="mp95-hero-button" onClick={() => onNavigate('presenca')}>
+                Registrar chamada <ArrowRight size={18} aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" className="mp95-hero-button" onClick={() => onNavigate('tutorial')}>
+              Orientações <BookOpen size={17} aria-hidden="true" />
             </button>
             {installPrompt && !isInstalled && (
-              <button className="btn btn-primary btn-sm" onClick={handleInstallApp}>
-                <Download size={16} aria-hidden="true" />
-                <span>Baixar como app</span>
+              <button type="button" className="mp95-hero-button" onClick={handleInstallApp}>
+                Instalar aplicativo <Download size={17} aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
-
-        <div className="power-overview-grid">
-          <div className="power-stats-grid" aria-label="Resumo do sistema">
-            <article className="power-stat">
-              <span className="stat-label">Membros ativos</span>
-              <strong className="stat-value">{stats.totalMembers}</strong>
-            </article>
-            {session.role === 'Pastor Admin' && (
-              <>
-                <article className="power-stat">
-                  <span className="stat-label">Arquivados</span>
-                  <strong className="stat-value">{stats.archivedMembers}</strong>
-                </article>
-                <article className="power-stat">
-                  <span className="stat-label">Excluídos / Lixeira</span>
-                  <strong className="stat-value">{stats.deletedMembers}</strong>
-                </article>
-              </>
-            )}
-            {!isRestricted && (
-              <article className="power-stat">
-                <span className="stat-label">Departamentos</span>
-                <strong className="stat-value">{stats.departmentsCount}</strong>
-              </article>
-            )}
-            <article className="power-stat">
-              <span className="stat-label">Aniversários hoje</span>
-              <strong className="stat-value">{stats.todayBirthdays}</strong>
-            </article>
-          </div>
-
-          <article className="power-next-event">
-            <span className="power-kicker">PRÓXIMO EVENTO</span>
-            {stats.nextEvent ? (
-              <>
-                <strong>{stats.nextEvent.title}</strong>
-                <time dateTime={stats.nextEvent.date}>
-                  {new Date(stats.nextEvent.date + 'T12:00:00').toLocaleDateString('pt-BR', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
-                </time>
-              </>
-            ) : (
-              <span className="power-empty-copy">Nenhum evento futuro cadastrado.</span>
-            )}
-          </article>
+        <div className="mp95-hero-mark" aria-hidden="true">
+          <HeartHandshake size={88} strokeWidth={1.1} />
+          <span>Servir. Cuidar. Multiplicar.</span>
         </div>
-      </section>
-
-      <section className="power-message section-gap" aria-labelledby="verse-title">
-        <div className="power-message-index" aria-hidden="true">01</div>
-        <div className="power-message-copy">
-          <span className="power-kicker" id="verse-title">VERSÍCULO DO DIA</span>
-          <blockquote>“{verse.text}”</blockquote>
-          <cite>{verse.ref}</cite>
+      </header>
+      <div className="mp95-home-layout">
+        <div className="mp95-home-main">
+          <section className="mp95-surface" aria-labelledby="atalhos-title">
+            <div className="mp95-section-title">
+              <div><span className="mp95-eyebrow">SEU DIA A DIA</span><h2 id="atalhos-title">O que vamos fazer hoje?</h2></div>
+            </div>
+            <div className="mp95-actions">
+              {primary.map((item, index) => (
+                <button type="button" key={item.id} className="mp95-action" onClick={() => onNavigate(item.id)}>
+                  <span className={`mp95-action-icon tone-${index % 4}`}>{React.createElement(item.icon, { size: 25, 'aria-hidden': true })}</span>
+                  <strong>{item.id === 'presenca' ? 'Chamadas' : item.label}</strong>
+                  <small>{item.subtitle}</small>
+                  <ChevronRight className="mp95-arrow" size={17} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="mp95-surface" aria-labelledby="resumo-title">
+            <div className="mp95-section-title"><div><span className="mp95-eyebrow">ACOMPANHAMENTO</span><h2 id="resumo-title">Resumo do ministério</h2></div></div>
+            <div className="mp95-metrics">
+              <div><span>Membros ativos</span><strong>{stats.totalMembers}</strong></div>
+              {!isRestricted && <div><span>Departamentos</span><strong>{stats.departmentsCount}</strong></div>}
+              <div><span>Aniversários hoje</span><strong>{stats.todayBirthdays}</strong></div>
+              {session.role === 'Pastor Admin' && <>
+                <div><span>Arquivados</span><strong>{stats.archivedMembers}</strong></div>
+                <div><span>Excluídos / Lixeira</span><strong>{stats.deletedMembers}</strong></div>
+              </>}
+            </div>
+          </section>
         </div>
-        <div className="power-ministry-note">
-          <strong>{greeting.text}</strong>
-          <p>{greeting.subtext}</p>
-        </div>
-      </section>
-
-      <section className="section-gap" aria-labelledby="atalhos-title">
-        <div className="power-section-heading">
-          <div>
-            <span className="power-kicker">ACESSO RÁPIDO</span>
-            <h2 id="atalhos-title">Onde vamos trabalhar hoje?</h2>
-          </div>
-          <span className="power-section-count">{String(allowedButtons.length).padStart(2, '0')} áreas</span>
-        </div>
-        <div className="power-action-grid">
-          {allowedButtons.map((btn, index) => (
-            <button key={btn.id} onClick={() => onNavigate(btn.id)} className="power-action-card">
-              <span className="power-action-number">{String(index + 1).padStart(2, '0')}</span>
-              {React.createElement(btn.icon, { size: 25, strokeWidth: 1.7, 'aria-hidden': true })}
-              <span className="power-action-copy">
-                <strong>{btn.label}</strong>
-                <small>{btn.subtitle}</small>
-              </span>
-              <span className="power-action-arrow" aria-hidden="true">↗</span>
-            </button>
-          ))}
-        </div>
-      </section>
+        <aside className="mp95-home-side">
+          <section className="mp95-surface">
+            <div className="mp95-section-title"><div><span className="mp95-eyebrow">MINISTÉRIO</span><h2>Outras áreas</h2></div></div>
+            <div className="mp95-service-list">
+              {secondary.map(item => (
+                <button type="button" key={item.id} onClick={() => onNavigate(item.id)}>
+                  <span>{React.createElement(item.icon, { size: 19, 'aria-hidden': true })}</span>
+                  <strong>{item.label}</strong><ChevronRight size={16} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="mp95-surface">
+            <span className="mp95-eyebrow">PRÓXIMO EVENTO</span>
+            {stats.nextEvent ? <><h2>{stats.nextEvent.title}</h2><time dateTime={stats.nextEvent.date}>{stats.nextEvent.date.split('-').reverse().join('/')}</time></> : <p>Nenhum evento futuro cadastrado.</p>}
+          </section>
+          <section className="mp95-reflection">
+            <span className="mp95-eyebrow">VERSÍCULO DO DIA</span>
+            <blockquote>“{verse.text}”</blockquote><cite>{verse.ref}</cite>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 };

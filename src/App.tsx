@@ -25,7 +25,7 @@ import {
 
 import type { AppDatabase, UserSession, Person, AttendanceRecord, MonthlyGoal, PastoralLog, WeeklyMission, Message, ChurchEvent, ActivityLog } from './types';
 import { LoginView } from './views/LoginView';
-import { InicioView } from './views/InicioView';
+import { PortalHome95 } from './views/PortalHome95';
 import { ChatWidget } from './components/ChatWidget';
 import { calculateRadarBadgeCount } from './utils/radarBadgeCount';
 import { scheduleMobileNavigationWarmup } from './preloadAppViews';
@@ -2052,7 +2052,7 @@ export default function App() {
     
     switch (currentView) {
       case 'inicio':
-        return <InicioView db={db} session={activeSession} onNavigate={setCurrentView} onChangeDepartment={handleSwitchSessionDepartment} />;
+        return <PortalHome95 db={db} session={activeSession} allowed={filteredMenuItems.map(item => item.id)} onNavigate={setCurrentView} />;
       case 'dashboard':
         return <DashboardView db={db} session={activeSession} onNavigate={setCurrentView} onOpenQuickAdd={() => setQuickAddModal({ open: true, type: 'membro' })} onUpdateDatabase={updateDatabase} onChangeDepartment={handleSwitchSessionDepartment} />;
       case 'tutorial':
@@ -2149,7 +2149,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app-container ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+    <div className={`app-container preview-demo-shell mp95-live-shell ${sidebarCollapsed ? 'sidebar-collapsed is-collapsed' : ''}`}>
       <a className="skip-link" href="#main-content">Ir para o conteúdo principal</a>
       {versionNotice && (
         <div role="status" aria-live="polite" style={{
@@ -2233,15 +2233,12 @@ export default function App() {
       )}
 
       {/* 0. Top Bar for Desktop (white, fixed, professional layout) */}
-      <header className="desktop-topbar">
-        {/* Branding */}
-        <div className="topbar-brand">
-          <div className="topbar-logo">
-            <img src="logo.png" alt="Multiplica Plus" />
-          </div>
+      <header className="desktop-topbar mp95-live-topbar">
+        <div className="topbar-brand mp95-topbar-page">
+          <div className="mp95-page-icon" aria-hidden="true">{menuItems.find(item => item.id === currentView)?.icon}</div>
           <div className="topbar-title">
-            <h1> Multiplica <span className="topbar-title-accent">PLUS</span> </h1>
-            <span className="topbar-subtitle"> IEAD - JOTA <span className="topbar-version" title={lastSyncedAt ? `Última sincronização: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando primeira sincronização'}>{APP_VERSION_LABEL} • {isOnline ? 'Supabase' : 'Offline'} {serverRevision || '—'}</span> </span>
+            <h1>{menuItems.find(item => item.id === currentView)?.label || 'Início'}</h1>
+            <span className="topbar-subtitle">Multiplica Plus · IEAD-JOTA <span className="topbar-version" title={lastSyncedAt ? `Última sincronização: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando primeira sincronização'}>{APP_VERSION_LABEL} • {isOnline ? 'Supabase' : 'Offline'} {serverRevision || '—'}</span></span>
           </div>
         </div>
 
@@ -2349,37 +2346,40 @@ export default function App() {
       </header>
 
       {/* 1. Sidebar for Desktop */}
-      <aside className="sidebar" aria-label="Navegação principal">
-        <ul className="sidebar-menu">
-          {filteredMenuItems.map(item => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className={`sidebar-link ${currentView === item.id ? 'active' : ''}`}
-                onClick={() => setCurrentView(item.id)}
-                aria-current={currentView === item.id ? 'page' : undefined}
-                aria-label={item.label}
-                title={item.label}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-                {item.badge && radarCount > 0 && (
-                  <span 
-                    className="badge badge-danger" 
-                    style={{ 
-                      marginLeft: 'auto', 
-                      fontSize: '0.65rem',
-                      padding: '0.15rem 0.45rem',
-                      borderRadius: '50px'
-                    }}
-                  >
-                    {radarCount}
-                  </span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
+      <aside className="sidebar preview-demo-sidebar" aria-label="Navegação principal">
+        <div className="mp95-sidebar-brand preview-demo-brand">
+          <img src="logo.png" alt="Multiplica Plus" />
+          {!sidebarCollapsed && <div><strong>Multiplica Plus</strong><small>Portal EBD · 9.5</small></div>}
+        </div>
+        <nav className="mp95-sidebar-navigation preview-demo-sidebar-list" aria-label="Áreas do aplicativo">
+          {[
+            { label: 'Visão geral', ids: ['inicio', 'dashboard'] },
+            { label: 'Ministério', ids: ['presenca', 'membros', 'departamentos'] },
+            { label: 'Cuidado e integração', ids: ['radar', 'missoes-especiais'] },
+            { label: 'Gestão e indicadores', ids: ['relatorios'] },
+            { label: 'Comunidade', ids: ['agenda', 'aniversariantes'] },
+            { label: 'Aplicativo', ids: ['configuracoes', 'tutorial'] },
+          ].map(group => {
+            const items = group.ids.map(id => filteredMenuItems.find(item => item.id === id)).filter(item => item !== undefined);
+            if (!items.length) return null;
+            return <section className="mp95-nav-group mp85-nav-group" key={group.label}>
+              <h2>{group.label}</h2>
+              <ul className="sidebar-menu">
+                {items.map(item => (
+                  <li key={item.id}>
+                    <button type="button" className={`sidebar-link preview-nav-item ${currentView === item.id ? 'active' : ''}`}
+                      onClick={() => setCurrentView(item.id)}
+                      aria-current={currentView === item.id ? 'page' : undefined}
+                      aria-label={item.label} title={item.label}>
+                      {item.icon}<span>{item.label}</span>
+                      {item.badge && radarCount > 0 && <span className="badge badge-danger">{radarCount}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>;
+          })}
+        </nav>
 
         <div
           className="sidebar-user"
@@ -2515,7 +2515,7 @@ export default function App() {
       </header>
 
       {/* 3. Main View Area */}
-      <main id="main-content" className="main-content" tabIndex={-1}>
+      <main id="main-content" className={`main-content preview-demo-main ${currentView === 'inicio' ? 'mp85-home-host' : 'mp85-module'}`} tabIndex={-1}>
         {/* Recuperação individual: somente a sessão real do Jhonatan. Não altera a sincronização. */}
         {session && (session.personId === 'p_jhonatan' || (!session.personId && session.code.toUpperCase() === 'MULT_JHONATAN')) && session.department === 'Novo Alvorecer (Jovens)' && session.role === 'Líder' && (
           <div className="glass-card" style={{ marginBottom: '1rem', borderLeft: '4px solid #176448' }}>

@@ -1,0 +1,36 @@
+/* Adapt the approved Portal EBD shell to the functional Multiplica application. */
+.app-container.preview-demo-shell.mp95-live-shell {
+  --preview-side:260px;
+  display:block;
+  min-height:100dvh;
+  background:#f8f5fc;
+}
+.app-container.preview-demo-shell.mp95-live-shell.is-collapsed { --preview-side:74px; }
+.mp95-live-shell .preview-demo-sidebar { top:0; bottom:0; width:var(--preview-side); }
+.mp95-live-shell .preview-demo-sidebar-list { display:grid; gap:5px; }
+.mp95-live-shell .preview-demo-brand { min-height:78px; }
+.mp95-live-shell .preview-demo-sidebar-list .sidebar-menu { margin:0; padding:0; list-style:none; }
+.mp95-live-shell .preview-nav-item { min-height:43px; }
+.mp95-live-shell .sidebar-user { margin-top:auto; }
+.mp95-live-shell .mp85-home { max-width:none; }
+@media(min-width:961px) {
+  .mp95-live-shell .mp95-live-topbar {
+    position:fixed!important; top:0!important; left:var(--preview-side)!important;
+    width:calc(100% - var(--preview-side))!important; height:72px!important;
+    background:#fff!important; border-bottom:1px solid #ead9f1!important;
+    box-shadow:none!important; z-index:100;
+    padding:12px clamp(14px,2.3vw,28px)!important;
+  }
+  .mp95-live-shell .main-content {
+    position:relative!important; margin-left:var(--preview-side)!important;
+    width:calc(100% - var(--preview-side))!important;
+    max-width:none!important; padding:clamp(12px,1.6vw,24px)!important;
+    padding-top:calc(72px + clamp(12px,1.6vw,24px))!important;
+  }
+  .mp95-live-shell .preview-demo-sidebar { display:flex!important; }
+}
+@media(max-width:960px) {
+  .app-container.preview-demo-shell.mp95-live-shell { --preview-side:0px; }
+  .mp95-live-shell .preview-demo-sidebar { display:none!important; }
+  .mp95-live-shell .main-content { margin-left:0!important; width:100%!important; padding:12px 10px 100px!important; }
+}

@@ -546,7 +546,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
   const gridHistory = [...filteredHistory].reverse();
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade mp95-attendance-page">
       <div className="view-header" style={{ marginBottom: '1.5rem' }}>
         <div>
           <h2>Frequência & Chamadas</h2>

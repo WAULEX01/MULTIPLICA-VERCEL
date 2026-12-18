@@ -806,7 +806,7 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
   };
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade mp95-people-page">
       <div className="view-header">
         <div>
           <h2>Membros & Liderança</h2>
@@ -832,6 +832,12 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
                     </button>
                   </div>
 
+      <section className="mp95-overview" aria-label="Resumo dos cadastros">
+        <div><span>Ativos</span><strong>{activeCount}</strong><small>Pessoas em acompanhamento</small></div>
+        <div><span>Visitantes</span><strong>{visitorCount}</strong><small>Novos contatos</small></div>
+        <div><span>Arquivados</span><strong>{archivedCount}</strong><small>Histórico preservado</small></div>
+      </section>
+      <div className="mp95-workspace-title"><span className="mp95-eyebrow">ENCONTRE RAPIDAMENTE</span><h3>Pesquisar e filtrar</h3></div>
       {/* Category Tabs */}
       <div className="people-category-tabs" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
         <div className="flex gap-2 mb-5 flex-wrap">

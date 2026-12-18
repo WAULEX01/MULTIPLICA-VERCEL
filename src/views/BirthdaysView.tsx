@@ -141,7 +141,7 @@ export const BirthdaysView: React.FC<BirthdaysViewProps> = ({ db, session }) => 
   };
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade mp95-birthdays-page">
       {/* Header */}
       <div className="view-header" style={{ marginBottom: '2rem' }}>
         <div>

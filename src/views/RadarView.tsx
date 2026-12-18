@@ -192,7 +192,7 @@ export const RadarView: React.FC<RadarViewProps> = ({ db, session, onUpdatePasto
   };
 
   return (
-    <div className="animate-fade">
+    <div className="animate-fade mp95-radar-page">
       <div className="view-header">
         <div>
           <h2>Radar Inteligente</h2>
