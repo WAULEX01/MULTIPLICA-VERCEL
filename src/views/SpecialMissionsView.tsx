@@ -16,7 +16,7 @@ export const SpecialMissionsView: React.FC<SpecialMissionsViewProps> = ({ db, se
   const canManage = isPastorOrSecretary || isLeader;
 
   // Filter special missions based on user role / selected department
-  const visibleMissions = (db.specialMissions || []).filter(sm => {
+  const scopedMissions = (db.specialMissions || []).filter(sm => {
     if (sm.deleted) return false;
     if (isPastorOrSecretary && !session.department) return true;
     if (session.department) {
@@ -27,6 +27,14 @@ export const SpecialMissionsView: React.FC<SpecialMissionsViewProps> = ({ db, se
     return false;
   });
 
+  const [query,setQuery] = useState('');
+  const [status,setStatus] = useState('all');
+  const visibleMissions = scopedMissions.filter(m =>
+    (status==='all'||m.active===(status==='active')) &&
+    [m.title,m.description,m.department,m.targetDepartment].join(' ').toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
+  const activeCount = scopedMissions.filter(m=>m.active).length;
+  const recipients = new Set(scopedMissions.flatMap(m=>m.assignments?.flatMap(a=>a.recipientIds||[])||[]));
+  const canEdit = (m:SpecialMission) => isPastorOrSecretary || (isLeader && !!session.department && m.targetDepartment!=='todos' && isSameDepartment(m.department,session.department));
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMission, setEditingMission] = useState<SpecialMission | null>(null);
   const [formTitle, setFormTitle] = useState('');
@@ -82,6 +90,8 @@ export const SpecialMissionsView: React.FC<SpecialMissionsViewProps> = ({ db, se
     }
     if (!canManage || !onUpdateDatabase || !session.personId) return;
 
+    if (editingMission && !canEdit(editingMission)) return;
+    if (isLeader && (!session.department || formTargetDept !== session.department)) return;
     const now = new Date().toISOString();
     const specialMissions = db.specialMissions || [];
 
@@ -219,6 +229,15 @@ export const SpecialMissionsView: React.FC<SpecialMissionsViewProps> = ({ db, se
         </button>
       </div>
 
+      <section className="mp85-complementary mp95-panel">
+        <div className="mp85-comp-kpi-grid">
+          {([['Missões',scopedMissions.length],['Em andamento',activeCount],['Pausadas',scopedMissions.length-activeCount],['Destinatários únicos',recipients.size]] as const).map(([title,n])=><div key={title}><small>{title}</small><strong>{n}</strong></div>)}
+        </div>
+        <div className="mp95-filters">
+          <input type="search" placeholder="Buscar missão ou equipe" aria-label="Buscar missão ou equipe" value={query} onChange={e=>setQuery(e.target.value)}/>
+          <select aria-label="Situação da missão" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">Todas</option><option value="active">Em andamento</option><option value="paused">Pausadas</option></select>
+        </div>
+      </section>
       {/* List */}
       <div className="glass-card" style={{ padding: 0 }}>
         {visibleMissions.length === 0 ? (
@@ -298,7 +317,15 @@ export const SpecialMissionsView: React.FC<SpecialMissionsViewProps> = ({ db, se
                     )}
                   </div>
 
-                  {/* Action buttons */}
+                  <div>
+                    <small>Meta por multiplicador · {sm.targetPerMultiplier ?? '—'}</small>
+                    {(sm.assignments||[]).map(a=>{
+                      const targets = new Set(a.recipientIds);
+                      const done = [...new Set(a.sentIds)].filter(id=>targets.has(id)).length;
+                      return <p key={a.multiplierId}>{getAssignedName(a.multiplierId)} · {done}/{targets.size}</p>;
+                    })}
+                  </div>
+                  {canEdit(sm) && (
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
                     <button
                       type="button"
@@ -327,7 +354,7 @@ export const SpecialMissionsView: React.FC<SpecialMissionsViewProps> = ({ db, se
                     >
                       <Trash2 size={14} />
                     </button>
-                  </div>
+                  </div>)}
                 </div>
               </div>
             ))}

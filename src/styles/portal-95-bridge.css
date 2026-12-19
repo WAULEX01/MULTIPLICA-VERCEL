@@ -98,3 +98,32 @@
 :root[data-theme=dark] .mp95-live-shell .mp95-live-topbar,
 :root[data-theme=dark] .mp95-live-shell .mp95-tools-panel,
 :root[data-theme=dark] .mp95-live-shell .preview-demo-sidebar {background:#252440;color:#f2e8fa;border-color:#574568}
+
+.mp95-live-shell .mp95-trail {display:flex;align-items:center;gap:9px;min-height:44px;margin:0 0 12px;font-size:.85rem}
+.mp95-live-shell .mp95-trail button {background:none;border:none;font:inherit;color:#814397;font-weight:750;cursor:pointer;padding:10px 0}
+.mp95-live-shell .mp95-panel {padding:18px;margin-bottom:16px;display:grid;gap:12px;min-width:0}
+.mp95-live-shell .mp95-screen {min-width:0;overflow-wrap:anywhere}
+.mp95-live-shell .mp95-filters {display:flex;flex-wrap:wrap;gap:10px}
+.mp95-live-shell .mp95-filters>* {flex:1 1 150px}
+.mp95-live-shell .mp95-screen :is(input:not([type=checkbox],[type=radio]),select,textarea) {max-width:100%;min-width:0;box-sizing:border-box}
+.mp95-live-shell .mp95-filters :is(input,select) {padding:12px;border-radius:12px;border:1px solid #d6c3da}
+.mp95-live-shell .mp95-screen .btn.btn-primary {color:#fff!important}
+.mp95-live-shell .mp95-more-group h3 {font-weight:750!important;letter-spacing:.05em;font-size:.71rem!important;text-transform:uppercase;color:#865791!important;margin:17px 0 8px!important}
+.mp95-live-shell .preview-demo-more-layer {z-index:9998}
+.mp95-live-shell .mp95-sync-dot {pointer-events:none;right:7px!important;top:8px!important;width:10px!important;height:10px!important;z-index:900!important}
+.mp95-live-shell.is-compact .mp95-screen :is(.glass-card,.mp85-surface,.mp85-comp-surface,.mp85-action) {padding:12px!important}
+.mp95-live-shell.is-compact .mp95-screen :is(.mp85-home-main,.mp85-home-side,.mp85-actions,.mp85-home-layout) {gap:8px!important}
+.mp95-live-shell.is-compact .mp95-screen .mp85-action {min-height:90px}
+:root[data-theme=dark] .mp95-live-shell :is(.mp95-trail button,.mp95-more-group h3) {color:#e7bbf6!important}
+@media(max-width:520px) {
+ .mp95-live-shell .mp95-screen :is(.glass-card,.mp85-admin) :is(label,div) {min-width:0}
+ .mp95-live-shell .mp95-screen :is(.glass-card,.mp85-admin) select {width:100%}
+ .mp95-live-shell .mp95-screen .btn {max-width:100%;white-space:normal}
+ .mp95-live-shell .mp95-screen .mp85-comp-kpi-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+body:has(.mp95-live-shell) :is(.mobile-section-nav-trigger,.mobile-section-nav-panel) {display:none!important}
+@media(max-width:480px) {
+ .mp95-live-shell .preview-demo-mobile-nav button.preview-nav-item,
+ .mp95-live-shell .preview-demo-mobile-nav button.preview-nav-item span {font-size:clamp(.62rem,3.1vw,.77rem)!important;white-space:nowrap;padding-inline:0!important;gap:5px}
+ .mp95-live-shell .preview-demo-mobile-nav button.preview-nav-item {flex:1 1 0}
+}

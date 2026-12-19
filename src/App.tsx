@@ -25,9 +25,14 @@ import {
 
 import type { AppDatabase, UserSession, Person, AttendanceRecord, MonthlyGoal, PastoralLog, WeeklyMission, Message, ChurchEvent, ActivityLog } from './types';
 import { LoginView } from './views/LoginView';
-import { PortalHome95 } from './views/PortalHome95';
+import { HeartHandshake, ClipboardCheck, ShieldCheck, Trophy as RankIcon, FileText as CareIcon } from 'lucide-react';
+import { canReviewCalls, DepartmentRanking, CallOverview } from './portal/DepartmentFollowup';
+import { SyncPanel, SyncContext } from './portal/SyncPanel';
+import { CareReport } from './portal/CareReport';
+import { AdminCenter, SimpleRadar, CareCenter } from './portal/AdminCare';
+import { PORTAL_GROUPS, PortalHome95 } from './views/PortalHome95';
 import { ChatWidget } from './components/ChatWidget';
-import { calculateRadarBadgeCount } from './utils/radarBadgeCount';
+import { weeklyBadge } from './portal/RadarSummary';
 import { scheduleMobileNavigationWarmup } from './preloadAppViews';
 
 const DashboardView = lazy(() => import('./views/DashboardView').then(module => ({ default: module.DashboardView })));
@@ -47,16 +52,16 @@ const SpecialMissionsView = lazy(() => import('./views/SpecialMissionsView').the
 const SyncIndicator = ({ isSyncing, hasPendingSync, isOnline }: { isSyncing: boolean; hasPendingSync: boolean; isOnline: boolean }) => {
   const getColor = () => {
     if (!isOnline) return '#ef4444';        // vermelho: offline
-    if (isSyncing) return '#f97316';        // laranja: sincronizando
+    if (isSyncing || hasPendingSync) return '#f97316';        // laranja: sincronizando
     return '#22c55e';                       // verde: sincronizado
   };
   const getTooltip = () => {
     if (!isOnline) return 'Offline';
     if (isSyncing) return 'Sincronizando...';
-    return 'Sincronizado';
+    return hasPendingSync ? 'Envio pendente' : 'Sem pendências locais';
   };
   return (
-    <div title={getTooltip()} style={{
+    <div className="mp95-sync-dot" title={getTooltip()} style={{
       position: 'fixed',
       top: '14px',
       right: '14px',
@@ -208,6 +213,11 @@ export default function App() {
     }
   });
   const [currentView, setCurrentView] = useState<string>('inicio');
+  const [advancedRadar, setAdvancedRadar] = useState(false);
+  const [lessons, setLessons] = useState<string[]>([]);
+  const [compact, setCompact] = useState(false);
+  const [responsibilities, setResponsibilities] = useState({});
+  const [followups, setFollowups] = useState([]);
   const [targetDepartmentFilter, setTargetDepartmentFilter] = useState<string | undefined>(undefined);
   const [quickAddModal, setQuickAddModal] = useState<{ open: boolean; type: 'membro' | 'departamento' }>({ open: false, type: 'membro' });
   const [chatOpen, setChatOpen] = useState(false);
@@ -216,6 +226,16 @@ export default function App() {
   const [emulatedDept, setEmulatedDept] = useState('Novo Alvorecer (Jovens)');
   const [theme, setTheme] = useState<string>(() => localStorage.getItem('theme') || 'light');
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+
+  useEffect(() => {
+    setResponsibilities({});
+    setFollowups([]);
+    setLessons([]);
+    setAdvancedRadar(false);
+    setTargetDepartmentFilter(undefined);
+    setMobileMoreOpen(false);
+    setCurrentView('inicio');
+  }, [session?.code, session?.role, session?.department, emulatedRole, emulatedDept]);
 
   const handleToggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light';
@@ -229,7 +249,12 @@ export default function App() {
   };
 
   const handleNavigate = (view: string, deptName?: string) => {
+    if (!filteredMenuItems.some(item => item.id === view)) return;
+    setAdvancedRadar(false);
+    setMobileMoreOpen(false);
     setTargetDepartmentFilter(deptName);
+    document.getElementById('main-content')?.scrollTo(0,0);
+    window.scrollTo(0,0);
     setCurrentView(view);
   };
   
@@ -240,9 +265,10 @@ export default function App() {
 
   // Calcula o badge uma vez por mudança real de pessoas/chamadas/permissões.
   // A troca de tela não percorre mais todo o histórico de presenças.
+  const radarDay = getLocalDateISO();
   const radarCount = useMemo(
-    () => calculateRadarBadgeCount(db, activeSession),
-    [db, activeSession?.role, activeSession?.department],
+    () => weeklyBadge(db, activeSession, radarDay),
+    [db?.people, db?.attendances, activeSession?.role, activeSession?.department, radarDay],
   );
 
   // Wrapper limpo: salva local + envia ao servidor
@@ -1823,7 +1849,7 @@ export default function App() {
   const handleLogin = (userSession: UserSession) => {
     setSession(userSession);
     localStorage.setItem('multiplica_plus_session', JSON.stringify(userSession));
-    setCurrentView('dashboard');
+    setCurrentView('inicio');
 
     if (!dbRef.current) return;
 
@@ -1955,38 +1981,36 @@ export default function App() {
   // Navigation Items
   const menuItems = [
     { id: 'inicio', label: 'Início', icon: <LayoutDashboard size={20} /> },
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { id: 'tutorial', label: 'Projeto & Tutorial', icon: <BookOpen size={20} /> },
+    { id: 'dashboard', label: 'Painel geral', icon: <LayoutDashboard size={20} /> },
+    { id: 'tutorial', label: 'Ajuda e tutorial', icon: <BookOpen size={20} /> },
     { id: 'agenda', label: 'Agenda', icon: <Calendar size={20} /> },
     { id: 'membros', label: 'Membros', icon: <Users size={20} /> },
-    { id: 'presenca', label: 'Presença', icon: <Calendar size={20} /> },
+    { id: 'presenca', label: 'Chamadas', icon: <Calendar size={20} /> },
     { id: 'aniversariantes', label: 'Aniversariantes', icon: <Cake size={20} /> },
-    { id: 'radar', label: 'Radar Inteligente', icon: <AlertTriangle size={20} />, badge: true },
+    { id: 'central-cuidados', label: 'Central de cuidados', icon: <HeartHandshake size={20}/> },
+    { id: 'relatorio-cuidado', label: 'Relatório para equipe', icon: <CareIcon size={20}/> },
+    { id: 'administracao', label: 'Administração pastoral', icon: <ShieldCheck size={20}/> },
+    { id: 'controle-chamadas', label: 'Central de pendências', icon: <ClipboardCheck size={20}/> },
+    { id: 'ranking-departamentos', label: 'Ranking departamental', icon: <RankIcon size={20}/> },
+    { id: 'radar', label: 'Radar pastoral', icon: <AlertTriangle size={20} />, badge: true },
     { id: 'departamentos', label: 'Departamentos', icon: <Network size={20} /> },
     { id: 'missoes-especiais', label: 'Missões Especiais', icon: <Sparkles size={20} /> },
     { id: 'relatorios', label: 'Relatórios', icon: <BarChart3 size={20} /> },
     { id: 'configuracoes', label: 'Configurações', icon: <Settings size={20} /> },
   ];
 
-  const filteredMenuItems = menuItems.filter(item => {
-    if (!activeSession) return true;
-    if (item.id === 'departamentos' && (activeSession.role === 'Líder' || activeSession.role === 'Multiplicador')) {
-      return false;
-    }
-    if (item.id === 'configuracoes' && (activeSession.role === 'Líder' || activeSession.role === 'Multiplicador')) {
-      return false;
-    }
-    if (activeSession.role === 'Multiplicador') {
-      if (item.id === 'radar' || item.id === 'relatorios' || item.id === 'missoes-especiais') {
-        return false;
-      }
-    }
-    // Only show special missions for Pastor, Secretary, and Leader
-    if (item.id === 'missoes-especiais' && (activeSession.role === 'Multiplicador' || activeSession.role === 'Membro')) {
-      return false;
-    }
-    return true;
+  const filteredMenuItems = menuItems.filter(({id}) => {
+    if (!activeSession) return false;
+    if (canReviewCalls(activeSession)) return true;
+    if (['inicio','agenda','tutorial','configuracoes'].includes(id)) return true;
+    if (!activeSession.department || !['Líder','Multiplicador'].includes(activeSession.role)) return false;
+    if (['dashboard','presenca','membros','aniversariantes'].includes(id)) return true;
+    return activeSession.role === 'Líder' &&
+      ['departamentos','radar','central-cuidados','relatorio-cuidado','relatorios','missoes-especiais'].includes(id);
   });
+  const mobileIds = ['inicio','presenca','central-cuidados','membros'];
+  const mobileItems = mobileIds.map(id=>filteredMenuItems.find(item=>item.id===id)).filter(Boolean);
+  const currentPage = filteredMenuItems.find(item => item.id === currentView)?.id || 'inicio';
 
   // Admin Operations: Force Pull and Force Push
   const forcePullFromServer = async () => {
@@ -2052,13 +2076,25 @@ export default function App() {
       return <LoginView db={db} onLogin={setSession} />;
     }
     
-    switch (currentView) {
+    switch (currentPage) {
+      case 'administracao':
+        return <AdminCenter db={db} session={activeSession} onNavigate={handleNavigate}
+          responsibilities={responsibilities} onResponsibilities={setResponsibilities}/>;
+      case 'controle-chamadas':
+        return <CallOverview db={db} session={activeSession} responsibilities={responsibilities}
+          followups={followups} onFollowup={entry=>setFollowups(prev=>[entry,...prev])}/>;
+      case 'ranking-departamentos':
+        return <DepartmentRanking db={db} session={activeSession}/>;
+      case 'central-cuidados':
+        return <CareCenter db={db} session={activeSession} onReport={()=>handleNavigate('relatorio-cuidado')} onRadar={()=>handleNavigate('radar')}/>;
+      case 'relatorio-cuidado':
+        return <CareReport db={db} session={activeSession}/>;
       case 'inicio':
-        return <PortalHome95 db={db} session={activeSession} allowed={filteredMenuItems.map(item => item.id)} onNavigate={setCurrentView} />;
+        return <PortalHome95 db={db} session={activeSession} allowed={filteredMenuItems.map(item => item.id)} onNavigate={handleNavigate} />;
       case 'dashboard':
-        return <DashboardView db={db} session={activeSession} onNavigate={setCurrentView} onOpenQuickAdd={() => setQuickAddModal({ open: true, type: 'membro' })} onUpdateDatabase={updateDatabase} onChangeDepartment={handleSwitchSessionDepartment} />;
+        return <DashboardView db={db} session={activeSession} onNavigate={handleNavigate} onOpenQuickAdd={() => setQuickAddModal({ open: true, type: 'membro' })} onUpdateDatabase={updateDatabase} onChangeDepartment={handleSwitchSessionDepartment} />;
       case 'tutorial':
-        return <TutorialView session={activeSession} />;
+        return <TutorialView session={activeSession} onNavigate={handleNavigate} allowed={filteredMenuItems.map(item=>item.id)} complete={lessons} setComplete={setLessons} />;
       case 'agenda':
         return <AgendaView db={db} session={activeSession} onUpdateDatabase={updateDatabase} />;
       case 'membros':
@@ -2066,7 +2102,10 @@ export default function App() {
       case 'presenca':
         return <AttendanceView db={db} session={activeSession} onUpdateAttendances={updateAttendances} initialDepartmentFilter={targetDepartmentFilter} />;
       case 'radar':
-        return <RadarView db={db} session={activeSession} onUpdatePastoralLogs={updatePastoralLogs} />;
+        if (!advancedRadar) return <SimpleRadar db={db} session={activeSession}
+          onReport={()=>handleNavigate('relatorio-cuidado')} onAdvanced={()=>setAdvancedRadar(true)}/>;
+        return <><button type="button" className="btn btn-secondary" onClick={()=>setAdvancedRadar(false)}>Voltar ao radar simples</button>
+          <RadarView db={db} session={activeSession} onUpdatePastoralLogs={updatePastoralLogs} /></>;
       case 'missoes-especiais':
         return <SpecialMissionsView db={db} session={activeSession} onUpdateDatabase={updateDatabase} />;
       case 'departamentos':
@@ -2076,10 +2115,17 @@ export default function App() {
       case 'aniversariantes':
         return <BirthdaysView db={db} session={activeSession} />;
       case 'configuracoes':
-        if (activeSession && (activeSession.role === 'Líder' || activeSession.role === 'Multiplicador')) {
-          return <DashboardView db={db} session={activeSession} onNavigate={setCurrentView} onOpenQuickAdd={() => setQuickAddModal({ open: true, type: 'membro' })} onUpdateDatabase={updateDatabase} onChangeDepartment={handleSwitchSessionDepartment} />;
-        }
-        return (
+        return <>
+          <section className="glass-card mp95-panel">
+            <span className="mp85-eyebrow">MEU PERFIL</span>
+            <h2>{activeSession.name}</h2><p>{activeSession.role} · {activeSession.department || 'IEAD-JOTA'}</p>
+            <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+              <button type="button" className="btn btn-secondary" onClick={handleToggleTheme}>Usar tema {theme === 'dark' ? 'claro' : 'escuro'}</button>
+              <button type="button" className="btn btn-secondary" aria-pressed={compact} onClick={()=>setCompact(v=>!v)}>Modo compacto</button>
+            </div>
+          </section>
+          <SyncPanel/>
+          {canReviewCalls(activeSession) && (
           <SettingsView
             db={db}
             session={activeSession}
@@ -2088,10 +2134,10 @@ export default function App() {
             onUpdateDatabase={updateDatabase}
             onForcePull={forcePullFromServer}
             onForcePush={forcePushToServer}
-          />
-        );
+          />)}
+        </>;
       default:
-        return <DashboardView db={db} session={activeSession} onNavigate={setCurrentView} onOpenQuickAdd={() => setQuickAddModal({ open: true, type: 'membro' })} onUpdateDatabase={updateDatabase} onChangeDepartment={handleSwitchSessionDepartment} />;
+        return <DashboardView db={db} session={activeSession} onNavigate={handleNavigate} onOpenQuickAdd={() => setQuickAddModal({ open: true, type: 'membro' })} onUpdateDatabase={updateDatabase} onChangeDepartment={handleSwitchSessionDepartment} />;
     }
   };
 
@@ -2151,7 +2197,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app-container preview-demo-shell mp95-live-shell ${sidebarCollapsed ? 'sidebar-collapsed is-collapsed' : ''}`}>
+    <div className={`app-container preview-demo-shell mp95-live-shell ${compact ? 'is-compact' : ''} ${sidebarCollapsed ? 'sidebar-collapsed is-collapsed' : ''}`}>
       <a className="skip-link" href="#main-content">Ir para o conteúdo principal</a>
       {versionNotice && (
         <div role="status" aria-live="polite" style={{
@@ -2241,21 +2287,14 @@ export default function App() {
           {!sidebarCollapsed && <div><strong>Multiplica Plus</strong><small>Portal 9.5</small></div>}
         </div>
         <nav className="preview-demo-sidebar-list" aria-label="Áreas do aplicativo">
-          {[
-            { label: 'Visão geral', ids: ['inicio', 'dashboard'] },
-            { label: 'Ministério', ids: ['presenca', 'membros', 'departamentos'] },
-            { label: 'Cuidado e integração', ids: ['radar', 'missoes-especiais'] },
-            { label: 'Gestão e indicadores', ids: ['relatorios'] },
-            { label: 'Comunidade', ids: ['agenda', 'aniversariantes'] },
-            { label: 'Aplicativo', ids: ['configuracoes', 'tutorial'] },
-          ].map(group => {
+          {PORTAL_GROUPS.map(group => {
             const items = group.ids.map(id => filteredMenuItems.find(item => item.id === id)).filter(item => item !== undefined);
             if (!items.length) return null;
             return <section className="mp85-nav-group" key={group.label}>
               <h3>{group.label}</h3>
               {items.map(item => <button type="button" key={item.id}
                 className={`preview-nav-item ${currentView === item.id ? 'active' : ''}`}
-                onClick={() => setCurrentView(item.id)}
+                onClick={() => handleNavigate(item.id)}
                 aria-current={currentView === item.id ? 'page' : undefined}
                 aria-label={item.label} title={item.label}>
                 {item.icon}<span>{item.id === 'dashboard' ? 'Painel geral' : item.id === 'presenca' ? 'Chamadas' : item.label}</span>
@@ -2283,7 +2322,7 @@ export default function App() {
             <small>Multiplica Plus · IEAD-JOTA</small></div>
         </div>
         <div className="mp95-header-tools">
-          <span className="mp95-version" title={lastSyncedAt ? `Última sincronização: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando sincronização'}>{APP_VERSION_LABEL} · {isOnline ? 'Online' : 'Offline'}</span>
+          <span className="mp95-version" title={lastSyncedAt ? `Última sincronização: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando sincronização'}>{APP_VERSION} · {!isOnline ? 'Offline' : hasPendingSync ? 'Pendente' : isSyncing ? 'Sincronizando' : 'Online'}</span>
           <details className="mp95-tools">
             <summary aria-label="Abrir controles do aplicativo"><MoreHorizontal size={21}/><span>Controles</span></summary>
             <div className="mp95-tools-panel">
@@ -2383,16 +2422,22 @@ export default function App() {
           </div></details>
         )}
         <Suspense fallback={<div className="page-container" role="status" aria-live="polite">Carregando tela…</div>}>
-          {renderView()}
+          {currentPage!=='inicio' && <div className="mp95-trail">
+            <button type="button" onClick={()=>handleNavigate('inicio')}>Início</button>
+            <span>›</span>{menuItems.find(item=>item.id===currentPage)?.label}
+          </div>}
+          <SyncContext.Provider value={{isOnline,isSyncing,hasPendingSync,lastSyncedAt,serverRevision}}>
+            <div key={[activeSession.code,activeSession.role,activeSession.department,currentPage].join('|')} className="mp95-screen">{renderView()}</div>
+          </SyncContext.Provider>
         </Suspense>
       </main>
 
       <nav className="preview-demo-mobile-nav" aria-label="Navegação no celular">
-        {filteredMenuItems.filter(item => ['inicio','presenca','membros','radar'].includes(item.id)).map(item =>
+        {mobileItems.map(item =>
           <button type="button" key={item.id} className={`preview-nav-item ${currentView === item.id ? 'active' : ''}`}
-            onClick={() => {setCurrentView(item.id); setMobileMoreOpen(false);}}
+            onClick={() => {handleNavigate(item.id); setMobileMoreOpen(false);}}
             aria-current={currentView === item.id ? 'page' : undefined}>
-            {item.icon}<span>{item.id === 'presenca' ? 'Chamadas' : item.id === 'radar' ? 'Radar' : item.label}</span>
+            {item.icon}<span>{item.id === 'presenca' ? 'Chamadas' : item.id === 'central-cuidados' ? 'Cuidado' : item.label}</span>
           </button>)}
         <button type="button" className="preview-nav-item" onClick={() => setMobileMoreOpen(v => !v)} aria-expanded={mobileMoreOpen}>
           <Menu size={20}/><span>Mais</span>
@@ -2402,10 +2447,15 @@ export default function App() {
         <button type="button" className="preview-demo-more-backdrop" aria-label="Fechar menu" onClick={() => setMobileMoreOpen(false)}/>
         <section className="preview-demo-more-panel" role="dialog" aria-modal="true" aria-label="Outras telas">
           <div className="preview-demo-more-header"><strong>Outras telas</strong><button type="button" onClick={() => setMobileMoreOpen(false)} aria-label="Fechar"><X size={19}/></button></div>
-          <div className="preview-demo-more-grid">
-            {filteredMenuItems.filter(item => !['inicio','presenca','membros','radar'].includes(item.id)).map(item =>
-              <button type="button" key={item.id} className="preview-nav-item" onClick={() => {setCurrentView(item.id);setMobileMoreOpen(false);}}>{item.icon}<span>{item.label}</span></button>)}
-          </div>
+          {PORTAL_GROUPS.map(group=>{
+            const items=group.ids.map(id=>filteredMenuItems.find(item=>item.id===id&&!mobileIds.includes(id))).filter(Boolean);
+            return items.length ? <section key={group.label} className="mp95-more-group">
+              <h3>{group.label}</h3>
+              <div className="preview-demo-more-grid">
+                {items.map(item=><button type="button" key={item.id} className="preview-nav-item" onClick={()=>handleNavigate(item.id)}>{item.icon}<span>{item.label}</span></button>)}
+              </div>
+            </section> : null;
+          })}
         </section>
       </div>}
 

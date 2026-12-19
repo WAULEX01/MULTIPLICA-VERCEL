@@ -1,3 +1,4 @@
+import { DepartmentOverview } from '../portal/DepartmentOverview';
 // src/views/DepartmentsView.tsx
 import { useState } from 'react';
 import type { AppDatabase, Department, UserSession } from '../services/db';
@@ -13,6 +14,7 @@ interface DepartmentsViewProps {
 }
 
 export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ db, session, onUpdateDepts, onHardDeleteDept, onNavigate }) => {
+  const [manage,setManage] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingDept, setEditingDept] = useState<Department | null>(null);
   const [formName, setFormName] = useState('');
@@ -100,6 +102,12 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ db, session, o
 
   return (
     <div className="animate-fade mp95-departments-page">
+      {!manage ? <DepartmentOverview db={db} session={session} onNavigate={onNavigate}
+        onManage={()=>setManage(true)} onToggle={toggleMissions} onEdit={id=>{
+          const dept = filteredDepts.find(d=>d.id===id);
+          if (isAuthorized) dept ? openEditModal(dept) : openAddModal();
+        }}/> : <>
+      <button type="button" className="btn btn-secondary" onClick={()=>setManage(false)}>Voltar à visão geral</button>
       <div className="view-header">
         <div>
           <h2>Departamentos</h2>
@@ -114,7 +122,7 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ db, session, o
         )}
       </div>
 
-      <div className="aurora-department-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
+      <div className="aurora-department-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,320px), 1fr))', gap: '1.5rem' }}>
         {filteredDepts.map(dept => {
           // Calculate statistics
           const activePeople = (db.people || []).filter(p => p && personInDepartment(p, dept.name) && p.status === 'Ativo');
@@ -245,6 +253,7 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ db, session, o
         })}
       </div>
 
+      </>}
       {/* Modal Add/Edit */}
       {isModalOpen && (
         <div className="modal-overlay">

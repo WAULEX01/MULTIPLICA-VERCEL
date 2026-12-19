@@ -1,0 +1,20 @@
+import { createContext, useContext } from 'react';
+import { getSyncQueue } from '../services/db';
+
+export const SyncContext = createContext({
+  isOnline: false, isSyncing: false, hasPendingSync: false, lastSyncedAt: '', serverRevision: 0,
+});
+
+export function SyncPanel() {
+  const {isOnline, isSyncing, hasPendingSync, lastSyncedAt, serverRevision} = useContext(SyncContext);
+  const count = getSyncQueue().length;
+  return <section className="glass-card mp95-panel" aria-live="polite">
+    <span className="mp85-eyebrow">NESTE DISPOSITIVO</span>
+    <h2>Sincronização</h2>
+    <p>{isOnline ? 'Com conexão' : 'Sem conexão'} · {isSyncing ? 'Sincronizando' :
+      hasPendingSync || count ? 'Há alterações pendentes' : 'Sem pendências locais'}</p>
+    <p>Última sincronização registrada: {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString('pt-BR') : 'Aguardando confirmação'}</p>
+    <p>Revisão recebida: {serverRevision || '—'} · Operações na fila: {count}</p>
+    <small>Este painel mostra apenas este aparelho. Se houver pendências, mantenha o aplicativo aberto e conectado. Preserve os dados locais.</small>
+  </section>;
+}

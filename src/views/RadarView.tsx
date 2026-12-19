@@ -52,7 +52,7 @@ export const RadarView: React.FC<RadarViewProps> = ({ db, session, onUpdatePasto
   // Uma leitura indexada do histórico elimina scans repetidos de chamadas
   // por membro e preserva a presença em qualquer departamento na mesma semana.
   const attendanceIndex = useMemo(
-    () => getCachedRadarAttendanceIndex(db.attendances, fallbackDate),
+    () => getCachedRadarAttendanceIndex(db.attendances.filter(a => !a.deleted && a.date <= fallbackDate), fallbackDate),
     [db.attendances, fallbackDate],
   );
 
@@ -83,6 +83,7 @@ export const RadarView: React.FC<RadarViewProps> = ({ db, session, onUpdatePasto
       .filter(item => {
         if (alertFilter === '1') return item.absences === 1;
         if (alertFilter === '2') return item.absences === 2;
+        if (alertFilter === '3_plus') return item.absences >= 3;
         if (alertFilter === '3') return item.absences === 3;
         if (alertFilter === '4_plus') return item.absences >= 4;
         return item.absences >= 1;
@@ -131,7 +132,7 @@ export const RadarView: React.FC<RadarViewProps> = ({ db, session, onUpdatePasto
     // Mantém os mesmos critérios do resumo já exibido pelo Radar.
     let latest: (typeof db.attendances)[number] | undefined;
     for (const att of db.attendances) {
-      if ((deptFilter && att.department !== deptFilter) ||
+      if (att.deleted || (deptFilter && att.department !== deptFilter) ||
         att.date > fallbackDate || !att.presentIds || att.presentIds.length === 0) continue;
       if (!latest || att.date > latest.date) latest = att;
     }
@@ -140,15 +141,17 @@ export const RadarView: React.FC<RadarViewProps> = ({ db, session, onUpdatePasto
 
   const lastServiceAbsentees = useMemo(() => {
     if (!lastScopedService) return [];
-    const configuredDepartments = new Set(db.departments.map(d => d.name));
+    const matching = db.attendances.filter(a => !a.deleted && a.date === lastScopedService.date && a.type === lastScopedService.type);
+    const configuredDepartments = new Set(db.departments.filter(d => !d.deleted).map(d => d.name));
     return db.people
       .filter(p => p.status !== 'Arquivado' && p.status !== 'Inativo' && p.status !== 'Visitante' && (!deptFilter || personInDepartment(p, deptFilter)) && !p.deleted)
       .filter(person => {
         const targetDept = deptFilter || person.department;
         // O resumo histórico só considera departamentos formalmente cadastrados.
         if (!configuredDepartments.has(targetDept)) return false;
-        const lastAtt = attendanceIndex.lastAttendance(targetDept);
-        return Boolean(lastAtt && !lastAtt.presentIds.includes(person.id));
+        if (person.startDate && person.startDate > lastScopedService.date) return false;
+        const calls = matching.filter(a => a.department === targetDept);
+        return calls.length > 0 && calls.every(a => a.presentIds?.length && !a.presentIds.includes(person.id));
       })
       .map(person => {
         const targetDept = deptFilter || person.department;
@@ -156,7 +159,7 @@ export const RadarView: React.FC<RadarViewProps> = ({ db, session, onUpdatePasto
         return { id: person.id, name: person.name, phone: person.phone, department: targetDept, absences };
       })
       .sort((a, b) => b.absences - a.absences || compareByName(a, b));
-  }, [db.people, db.departments, deptFilter, attendanceIndex, fallbackDate, lastScopedService]);
+  }, [db.people, db.attendances, db.departments, deptFilter, attendanceIndex, fallbackDate, lastScopedService]);
 
   const getAlertColor = (severity: string) => {
     switch (severity) {
@@ -338,6 +341,7 @@ export const RadarView: React.FC<RadarViewProps> = ({ db, session, onUpdatePasto
                 <option value="Todos">Todas as Semanas (1+)</option>
                 <option value="1">🟡 Apenas 1 Semana de Falta</option>
                 <option value="2">🟠 Apenas 2 Semanas de Falta</option>
+                <option value="3_plus">3 ou mais semanas</option>
                 <option value="3">🔴 Apenas 3 Semanas de Falta</option>
                 <option value="4_plus">🚨 4+ Semanas (Crítico)</option>
               </select>

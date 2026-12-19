@@ -1,3 +1,4 @@
+import { welcomeContact } from '../utils/welcomeContact';
 // src/views/ReportsView.tsx
 import { getLocalDateISO } from '../utils/localDate';
 import { useState, useEffect, useMemo } from 'react';
@@ -40,7 +41,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
 
   const today = getLocalDateISO();
   const attendanceIndex = useMemo(
-    () => getCachedRadarAttendanceIndex(db.attendances, today),
+    () => getCachedRadarAttendanceIndex(db.attendances.filter(a=>!a.deleted && a.date<=today), today),
     [db.attendances, today],
   );
 
@@ -78,6 +79,34 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
     };
   }).sort((a, b) => compareByName(a, b)),
   [scopedPeople, selectedDept, attendanceTotals, attendanceIndex]);
+
+  const portalReportOverview = useMemo(() => {
+    const noConsecutiveAbsences = reportData.filter(row => row.consecutiveAbsences === 0).length;
+    const oneWeek = reportData.filter(row => row.consecutiveAbsences === 1).length;
+    const twoWeeks = reportData.filter(row => row.consecutiveAbsences === 2).length;
+    const threePlus = reportData.filter(row => row.consecutiveAbsences >= 3).length;
+    const noPhone = reportData.filter(row => !row.phone?.trim()).length;
+    return {
+      total: reportData.length,
+      threePlus,
+      withAbsences: oneWeek + twoWeeks + threePlus,
+      noPhone,
+      distribution: [
+        { label: 'Sem falta consecutiva', count: noConsecutiveAbsences, tone: 'green' },
+        { label: '1 semana', count: oneWeek, tone: 'gold' },
+        { label: '2 semanas', count: twoWeeks, tone: 'orange' },
+        { label: '3 ou mais semanas', count: threePlus, tone: 'red' },
+      ],
+    };
+  }, [reportData]);
+
+  const portalRedemptionSummary = useMemo(() => {
+    const department = 'REDENÇÃO DA CRIANÇA E DO ADOLESCENTE';
+    const people = db.people.filter(p => !p.deleted && p.department === department);
+    const calls = db.attendances.filter(a => !a.deleted && a.department === department);
+    const leaders = people.filter(p => p.role === 'Líder').map(p => p.name).join(', ');
+    return { people: people.length, calls: calls.length, leaders };
+  }, [db.people, db.attendances]);
 
   // CSV sempre inclui todos os membros. Só a tabela de pré-visualização
   // renderiza progressivamente para evitar centenas de <tr> no Android.
@@ -141,26 +170,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
   };
 
   // Filter absentees for the custom report based on adjustable consecutive absences threshold
-  const portalReportOverview = useMemo(() => {
-    const noConsecutiveAbsences = reportData.filter(row => row.consecutiveAbsences === 0).length;
-    const oneWeek = reportData.filter(row => row.consecutiveAbsences === 1).length;
-    const twoWeeks = reportData.filter(row => row.consecutiveAbsences === 2).length;
-    const threePlus = reportData.filter(row => row.consecutiveAbsences >= 3).length;
-    const noPhone = reportData.filter(row => !row.phone?.trim()).length;
-    return {
-      total: reportData.length,
-      threePlus,
-      withAbsences: oneWeek + twoWeeks + threePlus,
-      noPhone,
-      distribution: [
-        { label: 'Sem falta consecutiva', count: noConsecutiveAbsences, tone: 'green' },
-        { label: '1 semana', count: oneWeek, tone: 'gold' },
-        { label: '2 semanas', count: twoWeeks, tone: 'orange' },
-        { label: '3 ou mais semanas', count: threePlus, tone: 'red' },
-      ],
-    };
-  }, [reportData]);
-
   const filteredAbsentees = reportData.filter(r => {
     if (absenceWeeksFilter === '1') return r.consecutiveAbsences === 1;
     if (absenceWeeksFilter === '2') return r.consecutiveAbsences === 2;
@@ -175,8 +184,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
     const header = `*${title}*\n\n*Nome | Link WhatsApp*\n`;
     
     const body = filteredAbsentees.map(r => {
-      const cleanPhone = r.phone ? r.phone.replace(/\D/g, '') : '';
-      const link = cleanPhone ? `wa.me/55${cleanPhone}` : 'Sem telefone';
+      const contact = welcomeContact(r.phone);
+      const link = contact ? 'https://wa.me/' + contact.number : 'Sem telefone';
       const absencesText = `(${r.consecutiveAbsences} ${r.consecutiveAbsences === 1 ? 'semana' : 'semanas'} de falta)`;
       return `${r.name} | ${link} ${absencesText}`;
     }).join('\n');
@@ -296,9 +305,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
             )}
           </div>
 
-          <div style={{ overflowX: 'auto', maxHeight: '350px', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <p className="ebd-reports-scroll-hint">No celular, deslize a tabela para os lados para visualizar todas as colunas.</p>
+          <div className="ebd-reports-table-scroll" style={{ overflowX: 'auto', maxHeight: '350px', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
             {reportData.length > 0 ? (
               <table className="custom-table ebd-reports-table" style={{ fontSize: '0.85rem', minWidth: '580px' }}>
+                <caption className="ebd-visually-hidden">Relatório de presença e ausências dos membros selecionados</caption>
                 <thead>
                   <tr>
                     <th>Nome</th>
@@ -348,7 +359,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
           <div>
             <h3 style={{ fontSize: '1.1rem', marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <FileSpreadsheet size={18} style={{ color: '#10b981' }} />
-              Exportar para Excel
+              Exportar dados (CSV)
             </h3>
             <p className="subtitle">Gere o arquivo CSV formatado</p>
           </div>
@@ -405,6 +416,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
       </div>
 
       {/* Relatório Específico REDENÇÃO */}
+      {(!isRestricted || session.department === 'REDENÇÃO DA CRIANÇA E DO ADOLESCENTE') && <>
       <div className="glass-card ebd-reports-special" style={{ marginTop: '2rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
@@ -412,7 +424,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
               <Award size={20} style={{ color: 'var(--power-orange)' }} />
               Relatório de Frequência - REDENÇÃO DA CRIANÇA E DO ADOLESCENTE
             </h3>
-            <p className="subtitle">Acompanhamento específico do departamento com 97 membros</p>
+            <p className="subtitle">Acompanhamento específico com {portalRedemptionSummary.people} pessoas cadastradas</p>
           </div>
 
           <button
@@ -432,7 +444,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
         </div>
 
         {showRedemptionReport && (
-          <div style={{ overflowX: 'auto', maxHeight: '500px', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <div className="ebd-reports-table-scroll" style={{ overflowX: 'auto', maxHeight: '500px', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
             {(() => {
               const redemptionPeople = db.people.filter(
                 p => !p.deleted && p.department === 'REDENÇÃO DA CRIANÇA E DO ADOLESCENTE'
@@ -444,6 +456,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
 
               return redemptionPeople.length > 0 ? (
                 <table className="custom-table ebd-reports-table" style={{ fontSize: '0.85rem', minWidth: '700px' }}>
+                  <caption className="ebd-visually-hidden">Frequência de participantes do departamento Redenção</caption>
                   <thead>
                     <tr>
                       <th>Nome</th>
@@ -518,23 +531,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
             <Award size={48} style={{ color: 'var(--power-orange)', marginBottom: '1rem' }} />
             <h4 style={{ marginBottom: '0.5rem', color: 'var(--color-text-main)' }}>Relatório de Frequência REDENÇÃO</h4>
             <p style={{ color: 'var(--power-muted)', fontSize: '0.9rem', marginBottom: '1rem' }}>
-              Clique no botão acima para visualizar o relatório completo com as 4 chamadas registradas (13/06, 27/06, 02/08, 15/08) e a frequência dos 97 membros.
+              Abra o relatório para consultar o histórico de chamadas e a frequência a partir dos registros existentes.
             </p>
             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap', fontSize: '0.85rem' }}>
               <div style={{ background: 'rgba(16, 185, 129, 0.1)', padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-                <strong style={{ color: '#10b981' }}>97 Membros</strong>
+                <strong style={{ color: '#10b981' }}>{portalRedemptionSummary.people} Pessoas</strong>
               </div>
               <div style={{ background: 'rgba(245, 158, 11, 0.1)', padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
-                <strong style={{ color: '#f59e0b' }}>4 Chamadas</strong>
+                <strong style={{ color: '#f59e0b' }}>{portalRedemptionSummary.calls} Chamadas</strong>
               </div>
               <div style={{ background: 'rgba(59, 130, 246, 0.1)', padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.3)' }}>
-                <strong style={{ color: '#3b82f6' }}>Líder: Reginaldo</strong>
+                <strong style={{ color: '#3b82f6' }}>Liderança: {portalRedemptionSummary.leaders || 'Não cadastrada'}</strong>
               </div>
             </div>
           </div>
         )}
       </div>
 
+      </>}
       {/* Relatório Dinâmico de Faltosos (Novo Recurso) */}
       <div className="glass-card ebd-reports-absentees" style={{ marginTop: '2rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -601,9 +615,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
           </div>
         </div>
 
-        <div style={{ overflowX: 'auto', maxHeight: '300px', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
+        <div className="ebd-reports-table-scroll" style={{ overflowX: 'auto', maxHeight: '300px', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
           {filteredAbsentees.length > 0 ? (
             <table className="custom-table ebd-reports-table" style={{ fontSize: '0.85rem', minWidth: '520px' }}>
+              <caption className="ebd-visually-hidden">Relatório de pessoas com ausências consecutivas</caption>
               <thead>
                 <tr>
                   <th>Nome</th>

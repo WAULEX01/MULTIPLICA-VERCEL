@@ -1,462 +1,90 @@
-// src/views/BirthdaysView.tsx
-import React, { useState } from 'react';
-import type { AppDatabase, UserSession } from '../services/db';
-import { personInDepartment, compareByName } from '../services/db';
-import { Gift, Calendar, MessageSquare, Search, Sparkles } from 'lucide-react';
-import { getBirthdayWhatsAppMessage } from '../services/genderMsg';
+import { welcomeContact } from '../utils/welcomeContact';
+import { useMemo, useState } from 'react';
+import type { AppDatabase, Person, UserSession } from '../services/db';
+import { personInDepartment } from '../services/db';
+import { CalendarDays, Cake, CheckCircle2, ChevronLeft, ChevronRight, Gift, Heart, Search, X } from 'lucide-react';
 
-interface BirthdaysViewProps {
-  db: AppDatabase;
-  session: UserSession;
+const months=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+type BirthdayEntry={person:Person;month:number;day:number;isToday:boolean;inNextWeek:boolean};
+const currentDay=()=>{const d=new Date();return {year:d.getFullYear(),month:d.getMonth()+1,day:d.getDate()};};
+export function getBirthdays(db:AppDatabase,session:UserSession,now:Date=new Date()):BirthdayEntry[]{
+  const month=now.getMonth()+1,day=now.getDate();
+  const restricted=['Líder','Multiplicador','Membro'].includes(session.role);
+  const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  return (db.people||[]).filter(p=>!p.deleted&&p.status==='Ativo'&&!!p.birthDate&&(!restricted||!!session.department&&personInDepartment(p,session.department)))
+    .map(person=>{
+      const birth=person.birthDate||'';
+      const bm=Number(birth.slice(5,7)),bd=Number(birth.slice(8,10));
+      if(!(bm>=1&&bm<=12&&bd>=1&&bd<=31))return null;
+      let upcoming=new Date(now.getFullYear(),bm-1,bd);
+      if(upcoming<today)upcoming=new Date(now.getFullYear()+1,bm-1,bd);
+      const days=Math.round((upcoming.getTime()-today.getTime())/86400000);
+      return {person,month:bm,day:bd,isToday:bm===month&&bd===day,inNextWeek:days>0&&days<=7};
+    })
+    .filter((row):row is BirthdayEntry=>row!==null)
+    .sort((a,b)=>a.month-b.month||a.day-b.day||a.person.name.localeCompare(b.person.name,'pt-BR'));
 }
 
-export const BirthdaysView: React.FC<BirthdaysViewProps> = ({ db, session }) => {
-  const [searchTerm, setSearchTerm] = useState('');
-
-  // 1. Get current date information
-  const today = new Date();
-  const currentYear = today.getFullYear();
-  const todayMonth = today.getMonth() + 1;
-  const todayDay = today.getDate();
-  const [selectedMonth, setSelectedMonth] = useState<number>(todayMonth);
-
-  // Start & End of current calendar week (Sunday - Saturday)
-  const startOfWeek = new Date(today);
-  startOfWeek.setDate(today.getDate() - today.getDay());
-  startOfWeek.setHours(0, 0, 0, 0);
-
-  const endOfWeek = new Date(startOfWeek);
-  endOfWeek.setDate(startOfWeek.getDate() + 6);
-  endOfWeek.setHours(23, 59, 59, 999);
-
-  // 2. Filter people based on scope (dept scoping for Leaders/Multipliers or selected dept)
-  const isScoped = session.role === 'Líder' || session.role === 'Multiplicador';
-  const myDept = session.department;
-
-  const peopleInScope = db.people.filter(p => {
-    if (p.deleted || p.status !== 'Ativo') return false;
-    if (myDept) {
-      return personInDepartment(p, myDept);
-    }
-    return true;
+type Props={db:AppDatabase;session:UserSession};
+export function BirthdaysView({db,session}:Props){
+  const today=currentDay();
+  const [month,setMonth]=useState(today.month);
+  const [search,setSearch]=useState('');
+  const [mode,setMode]=useState<'month'|'today'|'week'>('month');
+  const [selected,setSelected]=useState<BirthdayEntry|null>(null);
+  const [copied,setCopied]=useState(false);
+  const rows=useMemo(()=>getBirthdays(db,session),[db,session]);
+  const monthRows=rows.filter(row=>row.month===month);
+  const todayRows=rows.filter(row=>row.isToday);
+  const nextWeekRows=rows.filter(row=>row.inNextWeek);
+  const active=rows.filter(row=>{
+    if(mode==='today'&&!row.isToday)return false;
+    if(mode==='week'&&!row.inNextWeek)return false;
+    if(mode==='month'&&row.month!==month)return false;
+    const needle=search.trim().toLowerCase();
+    return !needle||[row.person.name,row.person.department].join(' ').toLowerCase().includes(needle);
   });
-
-  // 3. Process dates & group birthdays
-  const todayBirthdays: any[] = [];
-  const weekBirthdays: any[] = [];
-  const monthBirthdays: any[] = [];
-
-  peopleInScope.forEach(p => {
-    if (!p.birthDate) return;
-
-    // Parse YYYY-MM-DD
-    const parts = p.birthDate.split('-');
-    if (parts.length < 3) return;
-
-    const birthYear = parseInt(parts[0]);
-    const birthMonth = parseInt(parts[1]);
-    const birthDay = parseInt(parts[2]);
-
-    const isYearUnknown = birthYear === 1900;
-    
-    // Calculate age
-    let age = currentYear - birthYear;
-    const hasHadBirthdayThisYear = (todayMonth > birthMonth) || (todayMonth === birthMonth && todayDay >= birthDay);
-    if (!hasHadBirthdayThisYear) {
-      age--;
-    }
-    const ageText = isYearUnknown ? 'Idade não informada' : `${age} anos`;
-
-    const bdayThisYear = new Date(currentYear, birthMonth - 1, birthDay);
-
-    const bdayInfo = {
-      ...p,
-      birthDay,
-      birthMonth,
-      birthYear,
-      ageText,
-      isYearUnknown
-    };
-
-    // Filter by search term
-    if (searchTerm.trim() !== '') {
-      const matchName = p.name.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchDept = p.department.toLowerCase().includes(searchTerm.toLowerCase());
-      if (!matchName && !matchDept) return;
-    }
-
-    // Categorize
-    if (birthMonth === todayMonth && birthDay === todayDay) {
-      todayBirthdays.push(bdayInfo);
-    } else if (bdayThisYear >= startOfWeek && bdayThisYear <= endOfWeek) {
-      weekBirthdays.push(bdayInfo);
-    } else if (birthMonth === todayMonth) {
-      monthBirthdays.push(bdayInfo);
-    }
-  });
-
-  // Sort by day of month (tie-break: nome alfabético determinístico)
-  const sortByDay = (a: any, b: any) => a.birthDay - b.birthDay || compareByName(a, b);
-  todayBirthdays.sort(sortByDay);
-  weekBirthdays.sort(sortByDay);
-  monthBirthdays.sort(sortByDay);
-
-  // Aniversariantes do mês selecionado (seletor de mês)
-  const selectedMonthBirthdays: any[] = [];
-  peopleInScope.forEach(p => {
-    if (!p.birthDate) return;
-    const parts = p.birthDate.split('-');
-    if (parts.length < 3) return;
-    const birthYear = parseInt(parts[0]);
-    const birthMonth = parseInt(parts[1]);
-    const birthDay = parseInt(parts[2]);
-    if (birthMonth !== selectedMonth) return;
-    const isYearUnknown = birthYear === 1900;
-    let age = currentYear - birthYear;
-    const hasHadBirthdayThisYear = (todayMonth > birthMonth) || (todayMonth === birthMonth && todayDay >= birthDay);
-    if (!hasHadBirthdayThisYear) age--;
-    const ageText = isYearUnknown ? 'Idade não informada' : `${age} anos`;
-    if (searchTerm.trim() !== '') {
-      const matchName = p.name.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchDept = p.department.toLowerCase().includes(searchTerm.toLowerCase());
-      if (!matchName && !matchDept) return;
-    }
-    selectedMonthBirthdays.push({ ...p, birthDay, birthMonth, birthYear, ageText, isYearUnknown });
-  });
-  selectedMonthBirthdays.sort(sortByDay);
-
-  const getWhatsAppLink = (person: any) => {
-    if (!person.phone) return '#';
-    const message = getBirthdayWhatsAppMessage(session.name, person.name);
-    const cleanPhone = person.phone.replace(/\D/g, '');
-    return `https://api.whatsapp.com/send?phone=55${cleanPhone}&text=${encodeURIComponent(message)}`;
-  };
-
-  const getMonthName = (monthNum: number) => {
-    const meses = [
-      'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-      'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-    ];
-    return meses[monthNum - 1] || '';
-  };
-
-  return (
-    <div className="animate-fade mp95-birthdays-page">
-      {/* Header */}
-      <div className="view-header" style={{ marginBottom: '2rem' }}>
-        <div>
-          <h2>Aniversariantes</h2>
-          <p className="subtitle">
-            {isScoped 
-              ? `Aniversariantes do seu departamento: ${myDept}`
-              : 'Lista geral de aniversariantes da congregação'
-            }
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', padding: '0 0.6rem' }}>
-            <Calendar size={16} style={{ color: 'var(--power-muted)', flexShrink: 0 }} />
-            <select
-              className="form-control"
-              style={{ border: 'none', boxShadow: 'none', background: 'transparent', padding: '0.55rem 0.25rem', maxWidth: '100%', fontSize: '0.85rem', cursor: 'pointer' }}
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
-              title="Selecionar mês"
-            >
-              <option value={todayMonth}>Mês Atual ({getMonthName(todayMonth)})</option>
-              {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
-                <option key={m} value={m}>{getMonthName(m)}</option>
-              ))}
-            </select>
-          </div>
-          <div className="search-input-wrapper" style={{ maxWidth: '300px', flex: '1 1 220px', minWidth: '200px' }}>
-            <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--power-muted)' }} />
-            <input
-              type="text"
-              className="form-control"
-              style={{ paddingLeft: '2.25rem' }}
-              placeholder="Buscar por nome ou depto..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-        </div>
+  const moveMonth=(delta:number)=>{setMonth(m=>(m-1+delta+12)%12+1);setMode('month');};
+  const message=selected?`A paz do Senhor, ${selected.person.name.split(' ')[0]}! Que Deus abençoe sua vida e renove suas forças neste aniversário. Com carinho, IEAD-JOTA.`:'';
+  const contact=welcomeContact(selected?.person.phone);
+  const copy=async()=>{if(!message)return;try{await navigator.clipboard.writeText(message);setCopied(true);}catch{setCopied(false);}};
+  return <div className="mp85-complementary mp85-birthdays">
+    <header className="mp85-comp-hero">
+      <div><span className="mp85-comp-eyebrow"><Gift size={15}/> CUIDADO E CELEBRAÇÃO</span><h1>Aniversariantes</h1><p>Uma forma especial de lembrar, acolher e valorizar cada vida da comunidade.</p></div>
+      <span className="mp85-comp-status safe"><Heart size={16}/> Celebre cada vida</span>
+    </header>
+    <section className="mp85-comp-kpi-grid" aria-label="Resumo de aniversários">
+      <div><small>Aniversariantes hoje</small><strong>{todayRows.length}</strong><span>Na data atual</span></div>
+      <div><small>Próximos sete dias</small><strong>{nextWeekRows.length}</strong><span>Inclui hoje</span></div>
+      <div><small>Neste mês</small><strong>{rows.filter(row=>row.month===today.month).length}</strong><span>{months[today.month-1]}</span></div>
+      <div><small>Com data cadastrada</small><strong>{rows.length}</strong><span>Pessoas ativas</span></div>
+    </section>
+    <section className="mp85-comp-surface mp85-birthdays-controls">
+      <div className="mp85-comp-section-head"><div><span className="mp85-comp-eyebrow">ORGANIZE SEUS CONTATOS</span><h2>Quem vamos celebrar?</h2></div></div>
+      <div className="mp85-birthday-filters">
+        <button type="button" className={mode==='today'?'active':''} aria-pressed={mode==='today'} onClick={()=>setMode('today')}>Hoje <strong>{todayRows.length}</strong></button>
+        <button type="button" className={mode==='week'?'active':''} aria-pressed={mode==='week'} onClick={()=>setMode('week')}>Próximos 7 dias <strong>{nextWeekRows.length}</strong></button>
+        <button type="button" className={mode==='month'?'active':''} aria-pressed={mode==='month'} onClick={()=>setMode('month')}>Por mês <strong>{monthRows.length}</strong></button>
       </div>
-
-      {selectedMonth === todayMonth ? (
-        <>
-      {/* 1. ANIVERSARIANTES DO DIA (Golden Prominent Highlight) */}
-      <div style={{ marginBottom: '2.5rem' }}>
-        <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#b45309', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-          <Sparkles size={20} style={{ color: '#fbbf24' }} />
-          Hoje ({todayBirthdays.length})
-        </h3>
-        
-        {todayBirthdays.length > 0 ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px,100%), 1fr))', gap: '1.25rem' }}>
-            {todayBirthdays.map(p => (
-              <div 
-                key={p.id}
-                style={{
-                  background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.12) 0%, rgba(217, 119, 6, 0.20) 100%)',
-                  border: '2px solid #fbbf24',
-                  borderRadius: '16px',
-                  padding: '1.25rem',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  boxShadow: '0 10px 15px -3px rgba(251, 191, 36, 0.1), 0 4px 6px -2px rgba(251, 191, 36, 0.05)',
-                  animation: 'pulse 3s infinite'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <Gift size={32} style={{ color: 'var(--power-orange)', flexShrink: 0 }} aria-hidden="true" />
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#78350f' }}>{p.name}</h4>
-                    <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.75rem', fontWeight: 600, color: '#b45309' }}>
-                      {p.role} • {!p.isYearUnknown && p.ageText}
-                    </p>
-                    <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.725rem', color: '#d97706' }}>
-                      Depto: <strong>{p.department}</strong>
-                    </p>
-                  </div>
-                </div>
-
-                {p.phone && (
-                  <a 
-                    href={getWhatsAppLink(p)} 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
-                    className="btn btn-primary"
-                    style={{
-                      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                      borderColor: '#10b981',
-                      padding: '0.5rem 0.85rem',
-                      fontSize: '0.8rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      textDecoration: 'none',
-                      width: 'auto',
-                      fontWeight: 700,
-                      boxShadow: '0 4px 12px rgba(16, 185, 129, 0.2)'
-                    }}
-                  >
-                    <MessageSquare size={14} />
-                    Parabéns
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--power-muted)' }}>
-            <p style={{ margin: 0, fontSize: '0.9rem' }}>Nenhum aniversariante hoje no escopo selecionado.</p>
-          </div>
-        )}
+      <div className="mp85-birthdays-searchrow">
+        <div className="mp85-birthdays-month"><button type="button" onClick={()=>moveMonth(-1)} aria-label="Mês anterior"><ChevronLeft size={19}/></button><span><CalendarDays size={17}/>{months[month-1]}</span><button type="button" onClick={()=>moveMonth(1)} aria-label="Mês seguinte"><ChevronRight size={19}/></button></div>
+        <label className="mp85-comp-search"><Search size={18}/><span className="mp85-comp-sr">Buscar aniversariantes</span><input placeholder="Buscar pessoa ou departamento..." value={search} onChange={e=>setSearch(e.target.value)}/></label>
       </div>
-
-      {/* 2. ANIVERSARIANTES DA SEMANA (Silver/Blue Highlight) */}
-      <div style={{ marginBottom: '2.5rem' }}>
-        <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--power-orange)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-          <Gift size={20} style={{ color: 'var(--power-orange)' }} />
-          Esta Semana ({weekBirthdays.length})
-        </h3>
-
-        {weekBirthdays.length > 0 ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px,100%), 1fr))', gap: '1rem' }}>
-            {weekBirthdays.map(p => (
-              <div 
-                key={p.id}
-                style={{
-                  background: 'linear-gradient(135deg, rgba(255, 97, 1, 0.10) 0%, #dbeafe 100%)',
-                  border: '1px solid #bfdbfe',
-                  borderRadius: '14px',
-                  padding: '1rem',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <Calendar size={26} style={{ color: 'var(--power-orange)', flexShrink: 0 }} aria-hidden="true" />
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#1e40af' }}>{p.name}</h4>
-                    <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.75rem', color: '#d94f00' }}>
-                      Dia {p.birthDay}/{p.birthMonth} • {!p.isYearUnknown && p.ageText}
-                    </p>
-                    <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.7rem', color: '#ff9a5f' }}>
-                      {p.role} • {p.department.split(' ')[0]}
-                    </p>
-                  </div>
-                </div>
-
-                {p.phone && (
-                  <a 
-                    href={getWhatsAppLink(p)} 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
-                    className="btn btn-secondary btn-small"
-                    style={{
-                      background: 'rgba(15, 23, 42, 0.6)',
-                      borderColor: 'var(--power-orange)',
-                      color: 'var(--power-orange)',
-                      padding: '0.4rem 0.75rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                      textDecoration: 'none',
-                      width: 'auto'
-                    }}
-                  >
-                    <MessageSquare size={13} />
-                    Felicitar
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--power-muted)' }}>
-            <p style={{ margin: 0, fontSize: '0.9rem' }}>Nenhum aniversariante esta semana.</p>
-          </div>
-        )}
-      </div>
-
-      {/* 3. ANIVERSARIANTES DO MÊS (Month List) */}
-      <div>
-        <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--power-white)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-          <Calendar size={20} style={{ color: 'var(--power-muted)' }} />
-          Restante do Mês de {getMonthName(todayMonth)} ({monthBirthdays.length})
-        </h3>
-
-        {monthBirthdays.length > 0 ? (
-          <div className="attendance-grid" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {monthBirthdays.map(p => (
-              <div 
-                key={p.id}
-                className="attendance-card"
-                style={{
-                  padding: '0.75rem 1.25rem',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '0.5rem',
-                  background: 'rgba(15, 23, 42, 0.6)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: '10px'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: 1, minWidth: 0, flexWrap: 'wrap' }}>
-                  <Gift size={20} style={{ color: 'var(--power-orange)', flexShrink: 0 }} aria-hidden="true" />
-                  <div>
-                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--color-text-main)' }}>
-                      {p.name}
-                    </span>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--power-muted)', marginLeft: '0.75rem' }}>
-                      Dia {p.birthDay} • {!p.isYearUnknown && p.ageText} • Depto: {p.department}
-                    </span>
-                  </div>
-                </div>
-
-                {p.phone && (
-                  <a 
-                    href={getWhatsAppLink(p)} 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
-                    className="btn btn-secondary btn-small"
-                    style={{
-                      background: 'rgba(15, 23, 42, 0.6)',
-                      padding: '0.35rem 0.65rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.25rem',
-                      textDecoration: 'none',
-                      width: 'auto'
-                    }}
-                  >
-                    <MessageSquare size={12} />
-                    Enviar Parabéns
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--power-muted)' }}>
-            <p style={{ margin: 0, fontSize: '0.9rem' }}>Nenhum outro aniversariante para o restante de {getMonthName(todayMonth)}.</p>
-          </div>
-        )}
-      </div>
-        </>
-      ) : (
-        /* 3b. ANIVERSARIANTES DO MÊS SELECIONADO (todos os dias, do início ao fim do mês) */
-        <div>
-          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--power-white)', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-            <Calendar size={20} style={{ color: 'var(--power-muted)' }} />
-            Aniversariantes de {getMonthName(selectedMonth)} ({selectedMonthBirthdays.length})
-          </h3>
-          {selectedMonthBirthdays.length > 0 ? (
-            <div className="attendance-grid" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {selectedMonthBirthdays.map(p => (
-                <div
-                  key={p.id}
-                  className="attendance-card"
-                  style={{
-                    padding: '0.75rem 1.25rem',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '0.5rem',
-                    background: 'rgba(15, 23, 42, 0.6)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '10px'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: 1, minWidth: 0, flexWrap: 'wrap' }}>
-                    <Gift size={20} style={{ color: 'var(--power-orange)', flexShrink: 0 }} aria-hidden="true" />
-                    <div>
-                      <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--color-text-main)' }}>
-                        {p.name}
-                      </span>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--power-muted)', marginLeft: '0.75rem' }}>
-                        Dia {p.birthDay} • {!p.isYearUnknown && p.ageText} • Depto: {p.department}
-                      </span>
-                    </div>
-                  </div>
-                  {p.phone && (
-                    <a
-                      href={getWhatsAppLink(p)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-secondary btn-small"
-                      style={{
-                        background: 'rgba(15, 23, 42, 0.6)',
-                        padding: '0.35rem 0.65rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.25rem',
-                        textDecoration: 'none',
-                        width: 'auto'
-                      }}
-                    >
-                      <MessageSquare size={12} />
-                      Enviar Parabéns
-                    </a>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', color: 'var(--power-muted)' }}>
-              <p style={{ margin: 0, fontSize: '0.9rem' }}>Nenhum aniversariante em {getMonthName(selectedMonth)} no escopo selecionado.</p>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-};
+    </section>
+    {active.length?<div className="mp85-birthday-grid">{active.map(row=><article key={row.person.id} className="mp85-birthday-card">
+      <div className="mp85-birthday-top"><span className="mp85-birthday-illustration"><Cake size={27}/></span><span className={`mp85-birthday-date ${row.isToday?'today':''}`}><strong>{String(row.day).padStart(2,'0')}</strong><small>{months[row.month-1].slice(0,3)}</small></span></div>
+      <h3>{row.person.name}</h3><p>{row.person.department}</p>
+      <span className="mp85-birthday-tag">{row.isToday?'Aniversariante de hoje':row.inNextWeek?'Aniversário próximo':'Celebração do mês'}</span>
+      <button type="button" className="mp85-comp-button subtle" onClick={()=>{setSelected(row);setCopied(false);}}><Heart size={17}/> Preparar homenagem</button>
+    </article>)}</div>:<section className="mp85-comp-surface mp85-comp-empty"><Gift size={28}/><h3>Nenhum aniversariante encontrado</h3><p>Altere o período ou a pesquisa para ver outras pessoas.</p><button type="button" className="mp85-comp-button subtle" onClick={()=>{setMode('month');setMonth(today.month);setSearch('');}}>Limpar filtros</button></section>}
+    <div className="mp85-comp-info"><Gift size={18}/><p>Confira a homenagem antes de compartilhar com o aniversariante.</p></div>
+    {selected&&<div className="mp85-comp-dialog-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null);}}>
+      <section className="mp85-comp-dialog" role="dialog" aria-modal="true" aria-labelledby="mp85-bday-dialog-title">
+        <div className="mp85-comp-dialog-header"><div><span className="mp85-comp-eyebrow">HOMENAGEM</span><h2 id="mp85-bday-dialog-title">Homenagem para {selected.person.name.split(' ')[0]}</h2></div><button type="button" onClick={()=>setSelected(null)} aria-label="Fechar"><X size={20}/></button></div>
+        <div className="mp85-birthday-message">{message}</div>
+        <p className="mp85-comp-intro">Nenhuma mensagem será enviada automaticamente.</p>
+        <div className="mp85-comp-actions">{contact&&<a className="mp85-comp-button subtle" href={'https://wa.me/'+contact.number+'?text='+encodeURIComponent(message)} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>}<button type="button" className="mp85-comp-button subtle" onClick={()=>setSelected(null)}>Fechar</button><button type="button" className="mp85-comp-button primary" onClick={()=>void copy()}>{copied?<CheckCircle2 size={17}/>:<Heart size={17}/>} {copied?'Copiada':'Copiar homenagem'}</button></div>
+      </section>
+    </div>}
+  </div>;
+}

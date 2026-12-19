@@ -1,10 +1,10 @@
 import { getLocalDateISO } from '../utils/localDate';
 import { generateUUID, hashPassword } from '../services/db';
 // src/views/SettingsView.tsx
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import type { AppDatabase, MonthlyGoal, UserSession } from '../services/db';
 import { apiDownloadServerBackup } from '../services/api';
-import { Target, AlertTriangle, Key, ShieldAlert, Download, Upload, Database, RefreshCw, Play, FileText, Moon, Sun, CloudDownload } from 'lucide-react';
+import { Target, ShieldAlert, Download, Upload, Database, RefreshCw, Play, FileText, CloudDownload } from 'lucide-react';
 
 interface SettingsViewProps {
   db: AppDatabase;
@@ -26,8 +26,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onForcePush
 }) => {
   const isPastor = session.role === 'Pastor' || session.role === 'Pastor Admin';
-  const [targetMembers, setTargetMembers] = useState(db.goals[db.goals.length - 1]?.targetMembers || 20);
-  const [targetRate, setTargetRate] = useState(db.goals[db.goals.length - 1]?.targetAttendanceRate || 85);
+  const currentMonth = getLocalDateISO().slice(0, 7);
+  const currentGoal = db.goals.find(g => g.month === currentMonth);
+  const [targetMembers, setTargetMembers] = useState(currentGoal?.targetMembers || 20);
+  const [targetRate, setTargetRate] = useState(currentGoal?.targetAttendanceRate || 85);
   const [successMsg, setSuccessMsg] = useState('');
   
   // Database Optimizer States
@@ -49,34 +51,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light');
-
-  // Aplica o tema salvo ao carregar a página (persistência do modo dia/noite)
-  useEffect(() => {
-    const saved = localStorage.getItem('theme');
-    if (saved === 'dark') {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
-  }, []);
-
-  const handleToggleTheme = () => {
-    const newTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
-    if (newTheme === 'dark') {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
-  };
-
   const handleUpdateGoal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isPastor) return;
 
-    const currentMonth = '2026-06';
+
     const existingIndex = db.goals.findIndex(g => g.month === currentMonth);
     let updated = [...db.goals];
 
@@ -93,7 +72,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
 
     onUpdateGoals(updated);
-    setSuccessMsg('Metas de Junho atualizadas com sucesso!');
+    setSuccessMsg('Metas do mês atualizadas com sucesso!');
     setTimeout(() => setSuccessMsg(''), 3000);
   };
 
@@ -304,7 +283,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="glass-card">
           <h3 style={{ fontSize: '1.15rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Target size={20} style={{ color: 'var(--power-orange)' }} />
-            Definir Metas do Mês (Junho)
+            Definir Metas do Mês ({currentMonth.split('-').reverse().join('/')})
           </h3>
 
           {isPastor ? (
@@ -356,25 +335,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         {/* Administrar dados e logins */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          {/* Credentials lookup */}
           <div className="glass-card">
-            <h3 style={{ fontSize: '1.15rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Key size={18} style={{ color: 'var(--power-orange)' }} />
-              Controle de Credenciais
-            </h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--power-muted)', marginBottom: '1rem' }}>
-              Códigos de acesso locais da congregação IEAD-JK:
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.8rem', background: 'var(--power-raised)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
-              <div><strong>PASTOR_WAGNER</strong>: Pr. Wagner (Dirigente Local)</div>
-              <div><strong>PASTOR_DIRCEU</strong>: Pr. Dirceu (Segundo Dirigente)</div>
-              <div><strong>SEC_LUANA</strong>: Luana (Secretária Geral)</div>
-              <div><strong>LIDER_THIAGO</strong>: Pb. Thiago (Líder Jovens)</div>
-              <div><strong>LIDER_REGINALDO</strong>: Dc. Reginaldo (Líder Adol.)</div>
-              <div><strong>LIDER_LEIDIANE</strong>: Leidiane (Líder Irmãs)</div>
-              <div><strong>MULT_JHONATAN</strong>: Jovem Jhonatan (Multiplicador Jovens)</div>
-            </div>
-
             {isPastor && (
               <div className="glass-card" style={{ marginTop: '1.5rem', border: '1px solid #fed7aa', background: 'rgba(255, 237, 213, 0.4)' }}>
                 <h3 style={{ fontSize: '1.15rem', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#ff9a5f' }}>
@@ -458,114 +419,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             )}
 
-            {/* Theme Toggle (For everyone) */}
-            <div className="glass-card" style={{ marginTop: '1.5rem' }}>
-              <h3 style={{ fontSize: '1.15rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-text-main)' }}>
-                {theme === 'dark' ? <Moon size={20} /> : <Sun size={20} />}
-                Aparência do Sistema
-              </h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>
-                Alterne entre o modo claro e o modo escuro para melhor conforto visual.
-              </p>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={handleToggleTheme}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: theme === 'dark' ? 'var(--power-muted)' : 'white' }}
-              >
-                {theme === 'dark' ? (
-                  <>
-                    <Sun size={16} /> Mudar para Modo Claro
-                  </>
-                ) : (
-                  <>
-                    <Moon size={16} /> Mudar para Modo Escuro
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Danger Zone */}
-          <div className="glass-card" style={{ borderTop: '4px solid var(--color-danger)' }}>
-            <h3 style={{ fontSize: '1.15rem', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#ef4444' }}>
-              <AlertTriangle size={18} />
-              Zona de Perigo
-            </h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--power-muted)', marginBottom: '1.25rem' }}>
-              Apaga todos os dados e histórico salvos, retornando ao estado inicial do aplicativo.
-            </p>
-
-            {/* Botão de reset local (disponível para todos - útil para testes) */}
-            <button
-              onClick={() => {
-                if (window.confirm('⚠️ ATENÇÃO: Isso vai apagar TODOS os dados locais (membros, chamadas, configurações) e recarregar o app com os dados iniciais da v7.5.\n\nDeseja continuar?')) {
-                  localStorage.removeItem('multiplica_plus_db');
-                  localStorage.removeItem('pm_last_app_version');
-                  localStorage.removeItem('pm_sync_queue');
-                  localStorage.removeItem('pm_people_sync_queue');
-                  localStorage.removeItem('pm_pending_sync');
-                  localStorage.removeItem('pm_server_revision');
-                  localStorage.removeItem('pm_last_synced_at');
-                  localStorage.removeItem('pm_last_migrated_version');
-                  localStorage.removeItem('pm_schema_version');
-                  localStorage.removeItem('pm_version_migration_report');
-                  localStorage.removeItem('pm_pre_update_checkpoint');
-                  localStorage.removeItem('pm_update_target_version');
-                  alert('Dados locais limpos! Recarregando...');
-                  window.location.reload();
-                }
-              }}
-              className="btn btn-danger"
-              style={{ fontSize: '0.9rem', padding: '0.75rem', marginBottom: '1rem', background: '#f97316', borderColor: '#ea580c' }}
-            >
-              <RefreshCw size={16} style={{ marginRight: '0.5rem' }} />
-              Resetar Dados Locais (Teste v7.5)
-            </button>
-
-            {/* Botão específico para carregar REDENÇÃO completo */}
-            <button
-              onClick={() => {
-                if (window.confirm('📋 Carregar TODOS os 97 membros da REDENÇÃO + 4 chamadas (13/06, 27/06, 02/08, 15/08)?\n\nIsso vai:\n1. Limpar dados locais\n2. Carregar 97 membros (Reginaldo + 96)\n3. Carregar 4 chamadas com presença total\n4. Recarregar o app\n\nDeseja continuar?')) {
-                  // Limpar tudo
-                  localStorage.removeItem('multiplica_plus_db');
-                  localStorage.removeItem('pm_last_app_version');
-                  localStorage.removeItem('pm_sync_queue');
-                  localStorage.removeItem('pm_people_sync_queue');
-                  localStorage.removeItem('pm_pending_sync');
-                  localStorage.removeItem('pm_server_revision');
-                  localStorage.removeItem('pm_last_synced_at');
-                  localStorage.removeItem('pm_last_migrated_version');
-                  localStorage.removeItem('pm_schema_version');
-                  localStorage.removeItem('pm_version_migration_report');
-                  localStorage.removeItem('pm_pre_update_checkpoint');
-                  localStorage.removeItem('pm_update_target_version');
-                  localStorage.removeItem('pm_data_generation');
-                  localStorage.removeItem('pm_pending_data_generation');
-                  localStorage.removeItem('pm_generation_reset_at');
-                  localStorage.removeItem('pm_generation_activated_at');
-                  
-                  alert('✅ Dados limpos! Recarregando com 97 membros REDENÇÃO + 4 chamadas...');
-                  window.location.reload();
-                }
-              }}
-              className="btn btn-primary"
-              style={{ fontSize: '0.9rem', padding: '0.75rem', marginBottom: '1rem', background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', borderColor: '#d97706' }}
-            >
-              <Download size={16} style={{ marginRight: '0.5rem' }} />
-              Carregar REDENÇÃO Completo (97 membros + 4 chamadas)
-            </button>
-
-            {isPastor ? (
-              <button onClick={onResetData} className="btn btn-danger" style={{ fontSize: '0.9rem', padding: '0.75rem' }}>
-                Redefinir Banco de Dados (Completo)
-              </button>
-            ) : (
-              <div style={{ display: 'flex', gap: '0.5rem', background: 'rgba(239, 68, 68, 0.15)', padding: '1rem', borderRadius: '12px', border: '1px solid #fee2e2', fontSize: '0.85rem', color: '#ef4444' }}>
-                <ShieldAlert size={18} style={{ flexShrink: 0 }} />
-                <span>Esta operação é altamente destrutiva e é restrita aos Pastores Titulares da igreja.</span>
-              </div>
-            )}
           </div>
         </div>
       </div>

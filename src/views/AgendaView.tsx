@@ -62,6 +62,17 @@ export const AgendaView: React.FC<AgendaViewProps> = ({ db, session, onUpdateDat
   };
 
   const events = db.events || [];
+  const [query,setQuery] = useState('');
+  const [scope,setScope] = useState('all');
+  const allowedEvents = events.filter(ev=>!ev.deleted && (!session.department || !ev.department || isSameDepartment(ev.department, session.department)));
+  const visibleEvents = allowedEvents.filter(ev=>
+    (scope==='all'||(scope==='dept')===!!ev.department) &&
+    [ev.title,ev.department,ev.description].join(' ').toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
+  const monthKey = getLocalDateISO(viewDate).slice(0,7);
+  const inMonth = allowedEvents.filter(ev=>ev.date.slice(0,7)<=monthKey && (ev.endDate||ev.date).slice(0,7)>=monthKey);
+  const general = inMonth.filter(ev=>!ev.department).length;
+  const dayKey = selectedDate && getLocalDateISO(selectedDate);
+  const dayList = dayKey ? visibleEvents.filter(ev=>ev.date<=dayKey && (ev.endDate||ev.date)>=dayKey) : [];
 
   React.useEffect(() => {
     if (isPastor && !hasFetchedUrl) {
@@ -253,7 +264,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({ db, session, onUpdateDat
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const isToday = isCurrentMonth && today.getDate() === day;
       // Multi-day support: include events where dateStr falls within [ev.date, ev.endDate]
-      const dayEvents = events.filter(ev =>
+      const dayEvents = visibleEvents.filter(ev =>
         !ev.deleted &&
         dateStr >= ev.date &&
         dateStr <= (ev.endDate || ev.date) &&
@@ -320,8 +331,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({ db, session, onUpdateDat
   const renderWeekView = () => {
     // Show upcoming events from today onwards
     const todayStr = getLocalDateISO();
-    const upcoming = events
-      .filter(ev => !ev.deleted && ev.date >= todayStr && (!session.department || !ev.department || isSameDepartment(ev.department, session.department)))
+    const upcoming = visibleEvents
+      .filter(ev => !ev.deleted && (ev.endDate || ev.date) >= todayStr && (!session.department || !ev.department || isSameDepartment(ev.department, session.department)))
       .sort((a, b) => a.date.localeCompare(b.date));
 
     if (upcoming.length === 0) {
@@ -419,9 +430,9 @@ export const AgendaView: React.FC<AgendaViewProps> = ({ db, session, onUpdateDat
               <button className="btn btn-secondary" onClick={() => fileInputRef.current?.click()}>
                 <Upload size={18} /> Importar Google (.ics)
               </button>
-              <button className="btn btn-secondary" onClick={handleClearAll} style={{ color: '#ef4444', background: 'rgba(239, 68, 68, 0.15)' }}>
-                <Trash2 size={18} /> Limpar Tudo
-              </button>
+              <details><summary>Manutenção da agenda</summary><button className="btn btn-secondary" onClick={handleClearAll} style={{ color: '#ef4444', background: 'rgba(239, 68, 68, 0.15)' }}>
+                <Trash2 size={18} /> Limpar toda a agenda
+              </button></details>
             </>
           )}
           {isAuthorized && (
@@ -432,6 +443,19 @@ export const AgendaView: React.FC<AgendaViewProps> = ({ db, session, onUpdateDat
         </div>
       </div>
 
+      <section className="mp85-complementary mp95-panel">
+        <div className="mp85-comp-kpi-grid">
+          {([['No mês',inMonth.length],['Gerais',general],['Departamentais',inMonth.length-general],['Próximos',allowedEvents.filter(ev=>(ev.endDate||ev.date)>=getLocalDateISO()).length]] as const).map(([title,n])=><div key={title}><small>{title}</small><strong>{n}</strong></div>)}
+        </div>
+        <div className="mp95-filters">
+          <input type="search" aria-label="Pesquisar eventos" placeholder="Pesquisar eventos" value={query} onChange={e=>setQuery(e.target.value)}/>
+          <select aria-label="Tipo de evento" value={scope} onChange={e=>setScope(e.target.value)}><option value="all">Todos</option><option value="general">Gerais</option><option value="dept">Departamentais</option></select>
+        </div>
+        {dayKey && viewMode==='month' && dayKey.startsWith(monthKey) && <div className="mp85-comp-surface">
+          <h3>{dayKey.split('-').reverse().join('/')}</h3>
+          {dayList.length ? dayList.map(ev=><button type="button" key={ev.id} className="btn btn-secondary" onClick={()=>setSelectedDetailEvent(ev)}>{ev.title}</button>) : <p>Nenhum evento para os filtros escolhidos.</p>}
+        </div>}
+      </section>
       <div className="glass-card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
         {viewMode === 'month' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', marginBottom: '1.5rem' }}>
