@@ -25,23 +25,26 @@ export function WelcomeOverlay() {
 
   useEffect(() => {
     if (!name) return;
-    const start = performance.now();
-    let frame = 0;
+    const start = Date.now();
     setProgress(0);
-    const tick = (now: number) => {
-      const percentage = Math.min(99, Math.floor((now - start) / durationMs * 100));
-      setProgress(percentage);
-      if (now - start < durationMs) frame = requestAnimationFrame(tick);
+    const timer = window.setTimeout(() => setName(null), durationMs);
+    const interval = window.setInterval(() => {
+      const elapsed = Date.now() - start;
+      if (elapsed >= durationMs) {
+        setProgress(100);
+        setName(null);
+      } else {
+        setProgress(Math.max(0, Math.min(99, Math.floor(elapsed / durationMs * 100))));
+      }
+    }, 200);
+    const resume = () => {
+      if (Date.now() - start >= durationMs) setName(null);
     };
-    frame = requestAnimationFrame(tick);
-    const timer = window.setTimeout(() => {
-      cancelAnimationFrame(frame);
-      setProgress(100);
-      setName(null);
-    }, durationMs);
+    document.addEventListener('visibilitychange', resume);
     return () => {
       window.clearTimeout(timer);
-      cancelAnimationFrame(frame);
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', resume);
     };
   }, [name]);
 
@@ -69,8 +72,9 @@ export function WelcomeOverlay() {
         <div className="signature">Com carinho,<strong>Pastor Wagner e secretário-geral Geilson</strong></div>
         <div className="progress-wrap">
           <div className="progress-head"><span>Preparando seu acesso</span><strong>{progress}%</strong></div>
-          <div className="track" role="progressbar" aria-label="Tempo da abertura" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><div className="bar" style={{ width: progress + '%' }} /></div>
+          <div className="track" role="progressbar" aria-label="Tempo da abertura" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><div className="bar" /></div>
         </div>
+        <button className="welcome-skip" type="button" onClick={() => setName(null)}>Entrar agora</button>
         <div className="motto">SERVIR · CUIDAR · MULTIPLICAR</div>
       </section>
     </div></main>

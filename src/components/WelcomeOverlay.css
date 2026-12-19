@@ -44,7 +44,7 @@
 .welcome-overlay .progress-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#eddef0;margin-bottom:7px}
 .welcome-overlay .progress-head strong{font-size:15px;color:#ffe2b6;font-variant-numeric:tabular-nums}
 .welcome-overlay .track{height:8px;border-radius:99px;background:#ffffff24;overflow:hidden}
-.welcome-overlay .bar{width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#cc87f2,#f1a9d4,#ffd59e);box-shadow:0 0 15px #f4aee8;transition:width .09s linear}
+.welcome-overlay .bar{width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#cc87f2,#f1a9d4,#ffd59e);box-shadow:0 0 15px #f4aee8;transform-origin:left;animation:welcome-progress 8s linear forwards}
 .welcome-overlay .motto{font-size:clamp(9px,1.4svh,12px);color:#dac6e2;letter-spacing:.13em;margin-top:clamp(9px,1.5svh,15px)}
 .welcome-overlay .secondary{color:#e8d8f3;background:transparent;border:1px solid #bd99cb77;box-shadow:none;min-height:46px}
 @media (orientation:portrait){
@@ -64,3 +64,7 @@
 @media(prefers-reduced-motion:reduce){.welcome-overlay .bar{transition:none}}
 
 .welcome-overlay{position:fixed;inset:0;z-index:2147483646;overflow:auto;background:#10051e;isolation:isolate}.welcome-overlay .welcome-main{z-index:auto}.welcome-overlay .stage{margin:auto}.welcome-overlay .brand em, .welcome-overlay .hello, .welcome-overlay .signature{font-family:WelcomePlay,Georgia,serif}.welcome-overlay .signature strong{font-family:WelcomeDM,sans-serif}
+
+@keyframes welcome-progress { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+.welcome-overlay .welcome-skip { display:block; width:auto; min-height:36px; margin:8px auto 0; padding:4px 14px; background:transparent; color:#fff; border:1px solid #fff9; border-radius:20px; box-shadow:none; font-size:13px }
+@media (prefers-reduced-motion:reduce) { .welcome-overlay .bar { animation:welcome-progress 8s linear forwards } }
