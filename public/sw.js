@@ -1,12 +1,10 @@
-// Service Worker — Multiplica Plus v9.5.3 — Portal EBD 02
+// Service Worker — Multiplica Plus v9.5.3 — Portal EBD 03
 const CACHE_NAME = 'multiplica-plus-v9.5.3-release-v1';
 const ASSETS = [
   '/index.html',
   '/manifest.json?v=brand-827',
   '/logo.png?v=brand-827',
   '/banner.jpg',
-  '/abertura953/coracao-v3.mp4',
-  '/abertura953/capa-v3.webp',
   '/abertura953/ceu.webp',
   '/abertura953/bold.ttf',
   '/abertura953/regular.ttf',
