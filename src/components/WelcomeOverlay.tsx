@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import './WelcomeOverlay.css';
 
 const durationMs = 8000;
+const completionDisplayMs = 400;
+const progressDurationMs = durationMs - completionDisplayMs;
 
 export function WelcomeOverlay() {
   const [name, setName] = useState<string | null>(() => {
@@ -26,24 +28,31 @@ export function WelcomeOverlay() {
   useEffect(() => {
     if (!name) return;
     const start = Date.now();
+    let completionTimer: number | undefined;
+    let finished = false;
     setProgress(0);
-    const timer = window.setTimeout(() => setName(null), durationMs);
-    const interval = window.setInterval(() => {
-      const elapsed = Date.now() - start;
-      if (elapsed >= durationMs) {
-        setProgress(100);
-        setName(null);
-      } else {
-        setProgress(Math.max(0, Math.min(99, Math.floor(elapsed / durationMs * 100))));
-      }
-    }, 200);
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      window.clearInterval(interval);
+      setProgress(100);
+      completionTimer = window.setTimeout(() => setName(null), completionDisplayMs);
+    };
+    const update = () => {
+      const elapsed = Math.max(0, Date.now() - start);
+      if (elapsed >= progressDurationMs) finish();
+      else setProgress(Math.min(99, Math.floor(elapsed / progressDurationMs * 100)));
+    };
+    const timer = window.setTimeout(finish, progressDurationMs);
+    const interval = window.setInterval(update, 100);
     const resume = () => {
-      if (Date.now() - start >= durationMs) setName(null);
+      if (document.visibilityState === 'visible') update();
     };
     document.addEventListener('visibilitychange', resume);
     return () => {
       window.clearTimeout(timer);
       window.clearInterval(interval);
+      if (completionTimer !== undefined) window.clearTimeout(completionTimer);
       document.removeEventListener('visibilitychange', resume);
     };
   }, [name]);

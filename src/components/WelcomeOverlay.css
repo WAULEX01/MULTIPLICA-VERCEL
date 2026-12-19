@@ -40,11 +40,11 @@
 .welcome-overlay .note{font-size:clamp(13px,1.8svh,16px);line-height:1.4;color:#e8d9ed}
 .welcome-overlay .signature{font:italic clamp(16px,2.3svh,21px) WelcomePlay,Georgia,serif;color:#ffdbb2;margin-top:clamp(7px,1.5svh,14px)}
 .welcome-overlay .signature strong{display:block;color:#fff;font:700 clamp(12px,1.75svh,16px)/1.35 WelcomeDM,sans-serif;margin-top:3px}
-.welcome-overlay .progress-wrap{width:min(100%,320px);margin:clamp(14px,2.5svh,25px) auto 0;text-align:left}
+.welcome-overlay .progress-wrap{width:min(100%,400px);margin:clamp(14px,2.5svh,25px) auto 0;text-align:left}
 .welcome-overlay .progress-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#eddef0;margin-bottom:7px}
 .welcome-overlay .progress-head strong{font-size:15px;color:#ffe2b6;font-variant-numeric:tabular-nums}
-.welcome-overlay .track{height:8px;border-radius:99px;background:#ffffff24;overflow:hidden}
-.welcome-overlay .bar{width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#cc87f2,#f1a9d4,#ffd59e);box-shadow:0 0 15px #f4aee8;transform-origin:left;animation:welcome-progress 8s linear forwards}
+.welcome-overlay .track{height:14px;border-radius:99px;background:#ffffff24;overflow:hidden}
+.welcome-overlay .bar{width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#cc87f2,#f1a9d4,#ffd59e);box-shadow:0 0 15px #f4aee8;transform-origin:left;animation:welcome-progress 7.6s linear forwards}
 .welcome-overlay .motto{font-size:clamp(9px,1.4svh,12px);color:#dac6e2;letter-spacing:.13em;margin-top:clamp(9px,1.5svh,15px)}
 .welcome-overlay .secondary{color:#e8d8f3;background:transparent;border:1px solid #bd99cb77;box-shadow:none;min-height:46px}
 @media (orientation:portrait){
@@ -67,4 +67,4 @@
 
 @keyframes welcome-progress { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 .welcome-overlay .welcome-wait { display:block; margin:10px auto 0; color:#f7e6fa; font-size:12px; font-weight:700; letter-spacing:.08em }
-@media (prefers-reduced-motion:reduce) { .welcome-overlay .bar { animation:welcome-progress 8s linear forwards } }
+@media (prefers-reduced-motion:reduce) { .welcome-overlay .bar { animation:welcome-progress 7.6s linear forwards } }
