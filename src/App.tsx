@@ -1849,6 +1849,7 @@ export default function App() {
   const handleLogin = (userSession: UserSession) => {
     setSession(userSession);
     localStorage.setItem('multiplica_plus_session', JSON.stringify(userSession));
+    window.dispatchEvent(new CustomEvent('multiplica:boas-vindas', { detail: { name: userSession.name } }));
     setCurrentView('inicio');
 
     if (!dbRef.current) return;

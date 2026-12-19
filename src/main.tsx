@@ -18,6 +18,7 @@ import './styles/portal-95-bridge.css'
 import './mobileUxEnhancements.ts'
 import './mobileSectionNavigator.ts'
 import App from './App.tsx'
+import { WelcomeOverlay } from './components/WelcomeOverlay'
 
 // Aplica o tema salvo (dia/noite) antes do React montar, evitando flash de tema errado
 (function applySavedTheme() {
@@ -35,6 +36,6 @@ import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <><App /><WelcomeOverlay /></>
   </StrictMode>,
 )

@@ -1,0 +1,93 @@
+
+@font-face{font-family:WelcomeDM;src:url(/abertura953/regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:WelcomeDM;src:url(/abertura953/bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:WelcomePlay;src:url(/abertura953/italic.ttf);font-style:italic;font-display:swap}
+.welcome-overlay *{box-sizing:border-box}
+.welcome-overlay{color:#fff;background:#0f071d;font:16px/1.38 WelcomeDM,system-ui,sans-serif;--gold:#ffdaa6;--soft:#e5cfec;text-align:center}
+
+.welcome-overlay [hidden]{display:none!important}
+.welcome-overlay #sky, .welcome-overlay .stars{position:fixed;inset:0;pointer-events:none}
+.welcome-overlay #sky{background:linear-gradient(#1003205c,transparent 23%,#12062040 38%,#0d0618a3 58%,transparent),url(/abertura953/ceu.webp) center 36%/cover no-repeat}
+.welcome-overlay .stars{overflow:hidden}
+.welcome-overlay .stars i{position:absolute;border-radius:100%;background:#ffe5b4;box-shadow:0 0 6px 1px #ffc083a1;animation:mpWelcome_float 7s linear infinite}
+@keyframes mpWelcome_float{0%,100%{opacity:0}48%{opacity:.9}100%{transform:translate3d(13px,-75px,0)}}
+.welcome-overlay .welcome-main{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:center;justify-content:center;padding: max(20px,env(safe-area-inset-top)) 0 max(20px,env(safe-area-inset-bottom))}
+.welcome-overlay .stage{width:min(100%,520px);display:grid;justify-items:center;align-content:center}
+.welcome-overlay .brand{display:flex;align-items:center;gap:10px;font-size:clamp(25px,3.65svh,36px);font-weight:700;letter-spacing:-.055em;line-height:1.2}
+.welcome-overlay .brand img{width:1.27em;height:1.27em;border-radius:25%;box-shadow:0 0 24px #bc90ff66}
+.welcome-overlay .brand em{font:italic 1.02em/1 WelcomePlay,serif;color:var(--gold);letter-spacing:-.045em}
+.welcome-overlay .church{font-size:12px;letter-spacing:.15em;text-transform:uppercase;color:#f1def6;margin-top:9px}
+.welcome-overlay .art{width:min(100%,43svh,435px);position:relative;aspect-ratio:4/3;mix-blend-mode:screen;margin:clamp(0px,1.2svh,14px) 0;pointer-events:none}
+.welcome-overlay .art img, .welcome-overlay .art video{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain}
+.welcome-overlay .art img{animation:mpWelcome_hover 5s ease-in-out infinite}.welcome-overlay .art video{opacity:0}
+.welcome-overlay .art video.running{opacity:1}.welcome-overlay .art video.running+img{opacity:0}
+@keyframes mpWelcome_hover{50%{transform:translateY(-5px) scale(1.035)}}
+.welcome-overlay .form, .welcome-overlay .text, .welcome-overlay .home{width:100%;padding:0 24px}
+.welcome-overlay .form{max-width:406px}
+.welcome-overlay p{margin:0}
+
+.welcome-overlay .form p, .welcome-overlay .home p{color:var(--soft);font-size:16px;margin:7px auto 22px;max-width:330px}
+.welcome-overlay label{display:block;text-align:left;color:#f2e4f6;font-size:14px;margin:0 0 7px}
+.welcome-overlay input{width:100%;border-radius:16px;padding:14px 18px;background:#1e102fbd;border:1px solid #ceadd65c;outline-offset:2px;font-weight:700;font-size:18px}
+.welcome-overlay button{display:flex;justify-content:center;align-items:center;min-height:54px;width:100%;gap:10px;margin:14px auto 0;border:1px solid #fff0c39e;border-radius:16px;color:#351235;background:linear-gradient(110deg,#ffe7c1,#f8bf87);box-shadow:0 10px 35px #f69d4130;font-weight:700;max-width:358px}
+.welcome-overlay button:active{transform:scale(.985)}
+.welcome-overlay button svg{height:17px;fill:currentColor}
+.welcome-overlay button:focus-visible, .welcome-overlay input:focus-visible{outline:3px solid #fbdb9b}
+.welcome-overlay .sub{color:#cdb7dc;font-size:13px;display:block;margin-top:16px}
+.welcome-overlay .hello{font:italic clamp(22px,3.35svh,32px)/1.25 WelcomePlay,Georgia,serif;color:#f9e4fc}
+.welcome-overlay .name{line-height:1.1;font-weight:700;font-size:clamp(36px,6.35svh,60px);letter-spacing:.012em;overflow-wrap:anywhere;margin:5px auto 0;background:linear-gradient(115deg,#ffbb78,#fff4cd 37%,#ffcc91 61%,#fff7d5 90%);background-clip:text;color:transparent;filter:drop-shadow(0 1px 13px #ffb14936)}
+.welcome-overlay .name.long{font-size:clamp(26px,4.2svh,38px)}
+.welcome-overlay .name.xlong{font-size:clamp(21px,3.35svh,30px)}
+.welcome-overlay .message{max-width:446px;margin:clamp(12px,2svh,22px) auto 0;font-size:clamp(17px,min(5.16vw,2.65svh),25px);line-height:1.27;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.welcome-overlay .message span{display:block}
+.welcome-overlay .sep{display:flex;gap:11px;justify-content:center;align-items:center;height:clamp(28px,5svh,54px);color:#ffc88c}
+.welcome-overlay .sep::before, .welcome-overlay .sep::after{content:"";width:63px;height:1px;background:linear-gradient(90deg,transparent,#ffce8c9e)}
+.welcome-overlay .sep::after{transform:rotate(180deg)}
+.welcome-overlay .note{color:#e9d9ef;font-size:clamp(14px,1.9svh,18px);line-height:1.5}
+.welcome-overlay .sign{margin:clamp(10px,1.8svh,22px) auto 0;color:var(--gold);font:italic clamp(17px,2.3svh,22px)/1.3 WelcomePlay,Georgia,serif}
+.welcome-overlay .sign b{display:block;color:#fff;font:700 clamp(14px,1.95svh,18px)/1.4 WelcomeDM,sans-serif;margin-top:5px}
+.welcome-overlay .track{width:min(43vw,180px);height:2px;border-radius:8px;background:#ffffff21;margin:clamp(20px,3.7svh,42px) auto 0}
+.welcome-overlay .track:before{content:"";display:block;height:100%;border-radius:8px;background:#ffd7a0;box-shadow:0 0 13px #feb965;transform-origin:left;animation:mpWelcome_progress 8s linear both}
+@keyframes mpWelcome_progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.welcome-overlay .motto{color:#d6bbdf;font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin:14px 0 0}
+.welcome-overlay .home{max-width:406px;animation:mpWelcome_fade .38s ease-out}
+.welcome-overlay .link{background:none;border:none;box-shadow:none;color:#eed7fa;min-height:42px;margin:8px auto 0}
+@keyframes mpWelcome_fade{from{opacity:0;transform:translateY(8px)}}
+@media(min-aspect-ratio:1/1) and (max-height:760px){
+.welcome-overlay .stage{width:min(96%,940px);grid-template-columns:45% 55%;grid-template-rows:auto auto;row-gap:1rem;align-items:center}
+.welcome-overlay header{grid-column:1/-1}.welcome-overlay .art{width:100%;grid-column:1;grid-row:2}.welcome-overlay .message{font-size:19px}.welcome-overlay .text{padding:0 6px}
+}
+@media(max-width:365px),(max-height:685px){.welcome-overlay .form, .welcome-overlay .text, .welcome-overlay .home{padding:0 14px}.welcome-overlay .art{width:min(93%,37svh);margin:3px 0}.welcome-overlay .message{font-size:clamp(16px,5vw,18px)}.welcome-overlay .sign b{font-size:14px}.welcome-overlay .church, .welcome-overlay .motto{letter-spacing:.09em}.welcome-overlay .track{margin-top:18px}.welcome-overlay .motto{margin-top:10px}.welcome-overlay .sep{height:26px}.welcome-overlay .name{font-size:36px}}
+@media (orientation:portrait){
+ .welcome-overlay .welcome-main{height:100svh;min-height:0;overflow:hidden;padding:max(8px,env(safe-area-inset-top)) 0 max(8px,env(safe-area-inset-bottom))}
+ .welcome-overlay .stage{height:100%;display:flex;flex-direction:column;justify-content:center;gap:0}
+ .welcome-overlay header{flex:0 0 auto}
+ .welcome-overlay .art{width:min(94vw,36svh,410px);flex:0 0 auto;margin:0}
+ .welcome-overlay .text{flex:0 1 auto}
+ .welcome-overlay .brand{font-size:clamp(20px,3.4svh,32px)}
+ .welcome-overlay .church{font-size:clamp(9px,1.45svh,12px);margin-top:4px}
+ .welcome-overlay .hello{font-size:clamp(18px,3svh,28px)}
+ .welcome-overlay .name{font-size:clamp(30px,5.5svh,54px);margin-top:2px}
+ .welcome-overlay .name.long{font-size:clamp(24px,3.5svh,36px)}
+ .welcome-overlay .name.xlong{font-size:clamp(19px,2.9svh,28px)}
+ .welcome-overlay .message{margin-top:clamp(7px,1.5svh,15px);font-size:clamp(15px,2.35svh,22px)}
+ .welcome-overlay .sep{height:clamp(20px,3.5svh,38px)}
+ .welcome-overlay .note{font-size:clamp(12px,1.75svh,16px);line-height:1.35}
+ .welcome-overlay .sign{margin-top:clamp(6px,1.1svh,12px);font-size:clamp(15px,2svh,20px)}
+ .welcome-overlay .sign b{font-size:clamp(12px,1.75svh,16px);line-height:1.3}
+ .welcome-overlay .track{margin-top:clamp(9px,2svh,20px)}
+ .welcome-overlay .motto{margin-top:7px;font-size:clamp(9px,1.35svh,12px)}
+}
+@media (orientation:landscape){
+ .welcome-overlay .welcome-main{min-height:100svh;padding:10px}
+ .welcome-overlay .stage{width:min(96%,1020px);grid-template-columns:minmax(0,45%) minmax(0,55%);grid-template-rows:auto 1fr;align-content:center}
+ .welcome-overlay header{grid-column:1/-1}
+ .welcome-overlay .art{grid-column:1;grid-row:2;width:min(100%,65svh);margin:0}
+ .welcome-overlay .form, .welcome-overlay .text, .welcome-overlay .home{grid-column:2;grid-row:2;padding:0 12px}
+ .welcome-overlay .track{margin-top:clamp(8px,2svh,18px)}
+}
+@media(prefers-reduced-motion:reduce){.welcome-overlay *{animation:none!important}.welcome-overlay .stars{display:none}.welcome-overlay .track{display:none}}
+
+.welcome-overlay{position:fixed;inset:0;z-index:2147483646;overflow:auto;text-align:center;font:16px/1.38 WelcomeDM,system-ui,sans-serif;--gold:#ffdaa6;--soft:#e5cfec;color:#fff;background:#0f071d;isolation:isolate}.welcome-overlay *{box-sizing:border-box}.welcome-overlay #sky{position:fixed;inset:0}.welcome-overlay .welcome-main{z-index:1}.welcome-overlay .stage{margin:auto}.welcome-overlay .brand em{font-family:WelcomePlay,serif}.welcome-overlay .hello, .welcome-overlay .sign{font-family:WelcomePlay,serif}.welcome-overlay .sign b{font-family:WelcomeDM,sans-serif}
+.welcome-overlay .welcome-main{z-index:auto}
+@media (orientation:portrait){.welcome-overlay .stage{align-items:center}}
