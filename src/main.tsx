@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import './styles/multiplica-typeui.css'
@@ -17,7 +17,7 @@ import './styles/preview-polish-v85.css'
 import './styles/portal-95-bridge.css'
 import './mobileUxEnhancements.ts'
 import './mobileSectionNavigator.ts'
-import App from './App.tsx'
+const App = lazy(() => import('./App.tsx'))
 import { WelcomeOverlay } from './components/WelcomeOverlay'
 
 // Aplica o tema salvo (dia/noite) antes do React montar, evitando flash de tema errado
@@ -36,6 +36,6 @@ import { WelcomeOverlay } from './components/WelcomeOverlay'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <><App /><WelcomeOverlay /></>
+    <><WelcomeOverlay /><Suspense fallback={<div role="status" style={{ padding: 24 }}>Preparando o Multiplica Plus…</div>}><App /></Suspense></>
   </StrictMode>,
 )

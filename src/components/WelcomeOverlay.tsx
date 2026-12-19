@@ -74,7 +74,7 @@ export function WelcomeOverlay() {
           <div className="progress-head"><span>Preparando seu acesso</span><strong>{progress}%</strong></div>
           <div className="track" role="progressbar" aria-label="Tempo da abertura" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><div className="bar" /></div>
         </div>
-        <button className="welcome-skip" type="button" onClick={() => setName(null)}>Entrar agora</button>
+        <p className="welcome-wait">AGUARDE UM INSTANTE</p>
         <div className="motto">SERVIR · CUIDAR · MULTIPLICAR</div>
       </section>
     </div></main>
