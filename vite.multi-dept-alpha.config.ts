@@ -38,7 +38,10 @@ export function multiDepartmentAndAlphabeticalTransform(): Plugin {
     assignments.push(assignment);
   };
 
-  addAssignment({ department: person.department, role: person.role });
+  const primary = (person.departments || []).find(
+    assignment => normalizeDepartmentKey(assignment.department) === normalizeDepartmentKey(person.department)
+  );
+  addAssignment({ ...primary, department: person.department, role: person.role });
   (person.departments || []).forEach(addAssignment);
 
   return assignments;

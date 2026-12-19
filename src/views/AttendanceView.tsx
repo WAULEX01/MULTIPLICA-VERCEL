@@ -1,7 +1,8 @@
 // src/views/AttendanceView.tsx
+import { HuperetesManager, isGideones } from '../portal/Huperetes';
 import { getLocalDateISO } from '../utils/localDate';
 import { useState, useEffect, useRef, useMemo } from 'react';
-import type { AppDatabase, AttendanceRecord, UserSession } from '../services/db';
+import type { AppDatabase, AttendanceRecord, UserSession, Person } from '../services/db';
 import { personInDepartment, generateUUID, getUserAllowedDepartments, canUserSelectDepartment, getDepartmentTheme, getVisibleDepartments, getPersonSubGroup } from '../services/db';
 import { Save, Clock, Trash2, ShieldAlert, Check, Edit, Users, ChevronDown, ChevronUp, CheckCircle, XCircle, Zap } from 'lucide-react';
 
@@ -65,9 +66,10 @@ interface AttendanceViewProps {
   session: UserSession;
   onUpdateAttendances: (newAttendances: AttendanceRecord[]) => void;
   initialDepartmentFilter?: string;
+  onUpdatePeople?: (people: Person[]) => void;
 }
 
-export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onUpdateAttendances, initialDepartmentFilter }) => {
+export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onUpdateAttendances, initialDepartmentFilter, onUpdatePeople }) => {
   const isRestricted = session.role === 'Líder' || session.role === 'Multiplicador';
   const canSelectDept = canUserSelectDepartment(session, db);
   const allowedDepts = getUserAllowedDepartments(session, db);
@@ -156,6 +158,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
   // Subgrupo (ex.: 'Huperetes') — filtro extra para departamentos unificados
   const [subGroupFilter, setSubGroupFilter] = useState<string>('todos');
 
+  useEffect(() => { setSubGroupFilter('todos'); }, [selectedDept]);
+
   // Track expanded record details in history tab
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
 
@@ -165,7 +169,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
 
   // Subgrupos disponíveis no departamento selecionado (ex.: 'Huperetes' após fusão)
   const availableSubGroups = useMemo(() => Array.from(new Set(
-    activeDeptPeople.map(p => getPersonSubGroup(p, selectedDept)).filter(Boolean) as string[]
+    [...activeDeptPeople.map(p => getPersonSubGroup(p, selectedDept)).filter(Boolean) as string[], ...(isGideones(selectedDept) ? ['Huperetes'] : [])]
   )), [activeDeptPeople, selectedDept]);
 
   // Flag: is this the Atalaias de Cristo department?
@@ -194,7 +198,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
   // Aplica o filtro de subgrupo (ex.: separar Huperetes) sobre o filtro de perfil
   const subgroupFiltered = useMemo(() => subGroupFilter === 'todos'
     ? filteredDeptPeople
-    : filteredDeptPeople.filter(p => getPersonSubGroup(p, selectedDept) === subGroupFilter), [filteredDeptPeople, subGroupFilter, selectedDept]);
+    : activeDeptPeople.filter(p => getPersonSubGroup(p, selectedDept) === subGroupFilter), [activeDeptPeople, filteredDeptPeople, subGroupFilter, selectedDept]);
 
   // The active list for select-all depends on which mode we're in
   // A chamada deve manter a mesma ordem de nomes em todos os departamentos.
@@ -621,6 +625,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
         )}
       </div>
 
+      {isGideones(selectedDept) && onUpdatePeople && <HuperetesManager db={db} session={session} department={selectedDept} onUpdatePeople={onUpdatePeople}/>}
       {/* Tabs Menu */}
       <div className="mp85-call-tabs" style={{ display: 'flex', borderBottom: '1px solid var(--power-line)', marginBottom: '1.5rem', gap: '1rem' }}>
         <button

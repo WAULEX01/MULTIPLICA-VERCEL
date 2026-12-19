@@ -1,3 +1,4 @@
+import { HuperetesReport } from '../portal/Huperetes';
 import { welcomeContact } from '../utils/welcomeContact';
 // src/views/ReportsView.tsx
 import { getLocalDateISO } from '../utils/localDate';
@@ -233,6 +234,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ db, session }) => {
         </div>
       </div>
 
+      <HuperetesReport db={db} session={session} />
       <section className="ebd-reports-overview" aria-label="Indicadores do relatório">
         <article className="ebd-reports-metric">
           <span>Pessoas no relatório</span><strong>{portalReportOverview.total}</strong>

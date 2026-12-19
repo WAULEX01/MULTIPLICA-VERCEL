@@ -2101,7 +2101,7 @@ export default function App() {
       case 'membros':
         return <PeopleListView db={db} session={activeSession} onUpdatePeople={updatePeople} onResetPassword={resetPersonPassword} initialDepartmentFilter={targetDepartmentFilter} onChangeDepartment={handleSwitchSessionDepartment} />;
       case 'presenca':
-        return <AttendanceView db={db} session={activeSession} onUpdateAttendances={updateAttendances} initialDepartmentFilter={targetDepartmentFilter} />;
+        return <AttendanceView db={db} session={activeSession} onUpdateAttendances={updateAttendances} onUpdatePeople={updatePeople} initialDepartmentFilter={targetDepartmentFilter} />;
       case 'radar':
         if (!advancedRadar) return <SimpleRadar db={db} session={activeSession}
           onReport={()=>handleNavigate('relatorio-cuidado')} onAdvanced={()=>setAdvancedRadar(true)}/>;
