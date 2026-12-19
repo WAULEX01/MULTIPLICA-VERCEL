@@ -2,6 +2,8 @@
 
 import { APP_VERSION, DATA_GENERATION, DATA_GENERATION_KEY, PENDING_GENERATION_KEY, getOrCreateDeviceId, isCurrentDataGenerationActive } from './release';
 import { readIndexedDbSnapshot, scheduleIndexedDbSnapshot } from './localPersistence';
+import { getCachedRadarAttendanceIndex } from '../utils/radarAttendanceIndex';
+import { getLocalDateISO } from '../utils/localDate';
 
 export interface Syncable {
   updatedAt?: string;
@@ -566,6 +568,26 @@ export function applyMotherNameMigration(db: AppDatabase): AppDatabase {
 
 // --- End multi-department helpers ---
 
+// Candidatos comuns são calculados uma vez por departamento e pela referência
+// imutável da lista, sem compartilhar decisões entre pessoas ou perfis.
+const missionCandidateCache = new WeakMap<Person[], Map<string, Person[]>>();
+function missionDepartmentCandidates(people: Person[], department: string): Person[] {
+  let byDepartment = missionCandidateCache.get(people);
+  if (!byDepartment) {
+    byDepartment = new Map<string, Person[]>();
+    missionCandidateCache.set(people, byDepartment);
+  }
+  const cached = byDepartment.get(department);
+  if (cached) return cached;
+  const candidates = people.filter(p =>
+    p.role === 'Membro' && p.status !== 'Arquivado' &&
+    p.status !== 'Inativo' && p.status !== 'Visitante' && !p.deleted &&
+    personInDepartment(p, department)
+  );
+  byDepartment.set(department, candidates);
+  return candidates;
+}
+
 export function createMissionRecipients(
   multiplicador: Person,
   db: AppDatabase,
@@ -576,16 +598,9 @@ export function createMissionRecipients(
 ) {
   const targetDept = department || multiplicador.department;
   const senderGender = getPersonGender(multiplicador);
-  const sameDeptMembers = db.people.filter(
-    p =>
-      p.role === 'Membro' &&
-      p.status !== 'Arquivado' &&
-      p.status !== 'Inativo' &&
-      p.status !== 'Visitante' &&
-      !p.deleted &&
-      personInDepartment(p, targetDept) &&
-      p.id !== multiplicador.id &&
-      !excludeIds.includes(p.id) &&
+  const excluded = new Set(excludeIds);
+  const sameDeptMembers = missionDepartmentCandidates(db.people, targetDept).filter(
+    p => p.id !== multiplicador.id && !excluded.has(p.id) &&
       (senderGender === 'unknown' ||
         getPersonGender(p) === senderGender ||
         getPersonGender(p) === 'unknown')
@@ -607,12 +622,14 @@ export function createMissionRecipients(
 
   // Calculate absences to break ties
   const absenteesMap: Record<string, number> = {};
+  // Uma leitura indexada compartilhada preserva os critérios de frequência e
+  // evita reprocessar todas as chamadas para cada integrante e liderança.
+  const absenceIndex = getCachedRadarAttendanceIndex(db.attendances, getLocalDateISO());
   sameDeptMembers.forEach(p => {
-    absenteesMap[p.id] = calculateConsecutiveAbsences(
+    absenteesMap[p.id] = absenceIndex.calculateAbsences(
       p.id,
       p.department,
-      p.startDate || '2026-01-01',
-      db.attendances
+      p.startDate || '2026-01-01'
     );
   });
 
