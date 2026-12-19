@@ -172,6 +172,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
     [...activeDeptPeople.map(p => getPersonSubGroup(p, selectedDept)).filter(Boolean) as string[], ...(isGideones(selectedDept) ? ['Huperetes'] : [])]
   )), [activeDeptPeople, selectedDept]);
 
+  const isGideonesDepartment = isGideones(selectedDept);
+
   // Flag: is this the Atalaias de Cristo department?
   const isAtalaias = selectedDept.toLowerCase().includes('atalaia');
 
@@ -197,8 +199,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
 
   // Aplica o filtro de subgrupo (ex.: separar Huperetes) sobre o filtro de perfil
   const subgroupFiltered = useMemo(() => subGroupFilter === 'todos'
-    ? filteredDeptPeople
-    : activeDeptPeople.filter(p => getPersonSubGroup(p, selectedDept) === subGroupFilter), [activeDeptPeople, filteredDeptPeople, subGroupFilter, selectedDept]);
+    ? (isGideonesDepartment ? activeDeptPeople : filteredDeptPeople)
+    : activeDeptPeople.filter(p => getPersonSubGroup(p, selectedDept) === subGroupFilter), [activeDeptPeople, filteredDeptPeople, subGroupFilter, selectedDept, isGideonesDepartment]);
 
   // The active list for select-all depends on which mode we're in
   // A chamada deve manter a mesma ordem de nomes em todos os departamentos.
@@ -828,7 +830,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
               )}
 
               {/* ── OUTROS DEPARTAMENTOS: Membros / Outros Perfis ── */}
-              {!isAtalaias && activeDeptPeople.length > 0 && (
+              {!isAtalaias && !isGideonesDepartment && activeDeptPeople.length > 0 && (
                 <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', padding: '0.25rem', background: 'rgba(15, 23, 42, 0.5)', borderRadius: '12px', width: 'fit-content' }}>
                   <button
                     type="button"
@@ -883,7 +885,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
                       fontWeight: 600,
                       cursor: 'pointer',
                       background: subGroupFilter === 'todos' ? 'white' : 'transparent',
-                      color: subGroupFilter === 'todos' ? 'var(--power-orange)' : 'var(--power-muted)',
+                      color: subGroupFilter === 'todos' ? '#552664' : '#ffffff',
                       boxShadow: subGroupFilter === 'todos' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
                       transition: 'all 0.2s'
                     }}
@@ -903,7 +905,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ db, session, onU
                         fontWeight: 600,
                         cursor: 'pointer',
                         background: subGroupFilter === sg ? 'white' : 'transparent',
-                        color: subGroupFilter === sg ? 'var(--power-orange)' : 'var(--power-muted)',
+                        color: subGroupFilter === sg ? '#552664' : '#ffffff',
                         boxShadow: subGroupFilter === sg ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
                         transition: 'all 0.2s'
                       }}
