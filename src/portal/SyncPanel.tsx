@@ -16,7 +16,7 @@ export function SyncPanel() {
     <p>{isOnline ? 'Com conexão' : 'Sem conexão'} · {isSyncing ? 'Sincronizando' :
       hasPendingSync || count ? 'Há alterações pendentes' : 'Sem pendências locais'}</p>
     <p>{status.label}: {status.detail}.</p>
-    <p>Última sincronização registrada: {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString('pt-BR') : 'Aguardando confirmação'}</p>
+    <p>Última resposta do banco registrada: {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString('pt-BR') : 'Aguardando confirmação'}</p>
     <p>Revisão recebida: {serverRevision || '—'} · Operações na fila: {count}</p>
     <small>Este painel mostra apenas este aparelho. Se houver pendências, mantenha o aplicativo aberto e conectado. Preserve os dados locais.</small>
   </section>;

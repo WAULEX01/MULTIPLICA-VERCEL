@@ -2330,7 +2330,7 @@ export default function App() {
             <small>Multiplica Plus · IEAD-JOTA</small></div>
         </div>
         <div className="mp95-header-tools">
-          <span className="mp95-version" title={lastSyncedAt ? `Última sincronização: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando sincronização'}>{APP_VERSION} · {currentSyncStatus.label}</span>
+          <span className="mp95-version" title={lastSyncedAt ? `Última resposta do banco: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando resposta do banco'}>{APP_VERSION} · {currentSyncStatus.label}</span>
           <details className="mp95-tools">
             <summary aria-label="Abrir controles do aplicativo"><MoreHorizontal size={21}/><span>Controles</span></summary>
             <div className="mp95-tools-panel">
