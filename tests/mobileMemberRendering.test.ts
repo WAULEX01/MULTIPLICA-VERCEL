@@ -16,7 +16,8 @@ describe('mobile member navigation work', () => {
     expect(source).toContain('for (const p of visiblePeople)');
     expect(source).toContain('[visiblePeople, db.attendances]');
     expect(source).not.toContain('for (const p of db.people) {\n      if (p.deleted) continue;\n      map.set(p.id, calculateConsecutiveAbsences');
-    expect(source).toContain('const absences = absencesMap.get(p.id) || 0;');
+    expect(source).toContain('const absences = absencesMap.get(p.id);');
+    expect(source).toContain('Sem dados suficientes');
   });
 
   it('loads extra member cards on demand without changing stored attendance', () => {
@@ -24,3 +25,4 @@ describe('mobile member navigation work', () => {
     expect(source).toContain('visiblePeople.length < filteredPeople.length');
   });
 });
+

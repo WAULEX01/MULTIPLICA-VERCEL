@@ -1189,6 +1189,14 @@ export async function validateCredentials(db: AppDatabase, username: string, pas
   return null;
 }
 
+/** Whether the available records establish at least one eligible week.
+ * A zero count without such evidence must not be displayed as attendance. */
+export function hasUsableAttendance(department: string, startDate: string, attendances: AttendanceRecord[], today: string): boolean {
+  return attendances.some(a => !a.deleted &&
+    (department === 'Todos' || !department || isSameDepartment(a.department, department)) &&
+    a.date <= today && a.date >= startDate && Array.isArray(a.presentIds) && a.presentIds.length > 0);
+}
+
 // Logic to calculate consecutive absences in weeks (Sunday to Sunday).
 // If a member attended AT LEAST 1 service in a week, they are considered FREQUENT for that week.
 export function calculateConsecutiveAbsences(personId: string, department: string, startDate: string, attendances: AttendanceRecord[]): number {
@@ -1685,4 +1693,5 @@ export function acknowledgeSyncQueue(sentItems: SyncQueueItem[]) {
     localStorage.setItem('pm_sync_queue', JSON.stringify(remaining));
   }
 }
+
 
