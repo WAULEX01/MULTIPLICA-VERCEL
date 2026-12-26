@@ -254,6 +254,17 @@ try {
     const on = await d.badge('Pessoa Dupla'); eq(on, 'Sem faltas registradas', 'online'); return `${off} → ${on}`;
   });
 
+  for (const v of ['antes', 'depois']) await scenario(`[${v}] secretaria edita o cadastro de um líder`, async () => {
+    seed(); const d = await device(v); await d.login('SEC'); await d.go('Membros');
+    const pass = () => sql("select data->>'password' from mp_entities where entity='people' and entity_id='lider'"); const before = pass();
+    await d.page.evaluate(() => [...document.querySelectorAll('.people-card-summary')].find(x => /Lider Teste/i.test(x.textContent)).click()); await d.page.waitForTimeout(400);
+    await d.page.evaluate(() => [...document.querySelectorAll('.people-card')].find(x => /Lider Teste/i.test(x.textContent)).querySelectorAll('button').forEach(b => { if (b.textContent.trim() === 'Editar') b.click(); })); await d.page.waitForTimeout(500);
+    await d.page.locator('.modal-content form').first().evaluate(f => { const phone = [...f.querySelectorAll('input')].find(i => i.value.replace(/\D/g, '') === '69900000000'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(phone, '69911110000'); phone.dispatchEvent(new Event('input', { bubbles: true })); f.requestSubmit(); });
+    await d.page.waitForTimeout(3000); eq(row('people', 'lider').phone, '69911110000', 'telefone editado');
+    const kept = pass() === before; if (v === 'antes') ok(!kept, 'defeito não reproduzido'); else ok(kept, 'senha foi trocada');
+    return kept ? 'telefone salvo e senha preservada' : 'telefone salvo e senha do líder trocada sem aviso';
+  });
+
   await scenario('[depois] diagnóstico não contém dados pessoais', async () => {
     seed(); const d = await device(); await d.login('LIDER'); await d.go('Configurações'); await d.page.getByRole('button', { name: 'Copiar diagnóstico' }).evaluate(b => b.click()); await d.page.waitForTimeout(600);
     const t = await d.page.locator('textarea[aria-label^="Diagnóstico"]').inputValue(); const token = await d.page.evaluate(() => JSON.parse(localStorage.multiplica_plus_session).sessionToken);

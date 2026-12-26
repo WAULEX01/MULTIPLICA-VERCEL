@@ -14,11 +14,11 @@ const dbWith = (people: Person[]): AppDatabase => ({
 
 describe('hashPassword / verifyPassword', () => {
   it('hash é determinístico, prefixado e diferente do texto puro', async () => {
-    const h1 = await hashPassword('mudar123');
-    const h2 = await hashPassword('mudar123');
+    const h1 = await hashPassword('temporaria-9');
+    const h2 = await hashPassword('temporaria-9');
     expect(h1.startsWith('sha256$')).toBe(true);
     expect(h1).toBe(h2);
-    expect(h1).not.toContain('mudar123');
+    expect(h1).not.toContain('temporaria-9');
     expect(h1.length).toBeGreaterThan(40);
   });
 
@@ -35,8 +35,8 @@ describe('hashPassword / verifyPassword', () => {
   });
 
   it('verifyPassword aceita senha legada em texto puro (compatibilidade retroativa)', async () => {
-    expect(await verifyPassword('mudar123', 'mudar123')).toBe(true);
-    expect(await verifyPassword('outra', 'mudar123')).toBe(false);
+    expect(await verifyPassword('temporaria-9', 'temporaria-9')).toBe(true);
+    expect(await verifyPassword('outra', 'temporaria-9')).toBe(false);
     expect(await verifyPassword('x', null)).toBe(false);
   });
 });
@@ -51,8 +51,8 @@ describe('validateCredentials', () => {
   });
 
   it('loga com senha legada em TEXTO PURO', async () => {
-    const db = dbWith([person({ password: 'mudar123' })]);
-    const s = await validateCredentials(db, 'LIDER_ANA', 'mudar123');
+    const db = dbWith([person({ password: 'temporaria-9' })]);
+    const s = await validateCredentials(db, 'LIDER_ANA', 'temporaria-9');
     expect(s).not.toBeNull();
   });
 

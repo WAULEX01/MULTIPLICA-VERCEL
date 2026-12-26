@@ -2,6 +2,7 @@
 import { getLocalDateISO } from '../utils/localDate';
 import { useContext, useState, useEffect, useMemo } from 'react';
 import { SyncContext } from '../portal/SyncPanel';
+import { generateTemporaryPassword, issuedTemporaryPassword, needsNewCredentials, rememberTemporaryPassword, temporaryPasswordLine } from '../utils/temporaryPassword';
 import { resolveIndicator, type IndicatorSource } from '../services/attendanceIndicators';
 import type { AppDatabase, Person, UserSession } from '../services/db';
 import { calculateConsecutiveAbsences, hasUsableAttendance, personInDepartment, personHasRole, generateUUID, canUserSelectDepartment, getUserAllowedDepartments, getDepartmentTheme, getVisibleDepartments, compareByName, hashPassword } from '../services/db';
@@ -326,7 +327,7 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
 
       if (role !== 'Membro') {
         newPerson.username = generateUsername(role, rawName);
-        newPerson.password = 'mudar123';
+        newPerson.password = generateTemporaryPassword();
         newPerson.passwordChanged = false;
       }
 
@@ -357,9 +358,10 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
       return;
     }
 
-    // Re-hashear senhas padrão dos importados (parseCSV gera texto puro 'mudar123' no preview)
+    // A prévia usa a senha temporária em texto; só o hash segue para o cadastro.
     const hashedPeople = await Promise.all(cleanNewPeople.map(async (p) => {
       if (p.password && !p.password.startsWith('sha256$')) {
+        rememberTemporaryPassword(p.id, p.password);
         return { ...p, password: await hashPassword(p.password) };
       }
       return p;
@@ -519,12 +521,12 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
         { department: finalDept, role: formRole, ...(primarySubGroup ? { subGroup: primarySubGroup } : {}) },
         ...formExtraDepts
       ];
-      const hasCredentials = editingPerson.username && editingPerson.password;
-      const needsCredentials = formRole !== 'Membro';
-      const newPasswordHash = (!hasCredentials && needsCredentials) ? await hashPassword('mudar123') : undefined;
+      const createCredentials = needsNewCredentials(editingPerson, formRole);
+      const temporaryPassword = createCredentials ? generateTemporaryPassword() : '';
+      const newPasswordHash = createCredentials ? await hashPassword(temporaryPassword) : undefined;
       const updated = db.people.map(p => {
         if (p.id === editingPerson.id) {
-          const creds = (!hasCredentials && needsCredentials) ? {
+          const creds = createCredentials ? {
             username: p.username || generateUsername(formRole, formName),
             password: newPasswordHash,
             passwordChanged: false
@@ -552,10 +554,12 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
         return p;
       });
       onUpdatePeople(updated);
+      if (createCredentials) announceCredentials(editingPerson.id, updated.find(p => p.id === editingPerson.id)?.username, temporaryPassword);
     } else {
       // Create
       const finalDept = isRestrictedDept ? (session.department || 'Novo Alvorecer (Jovens)') : formDept;
       const departments = [{ department: finalDept, role: formRole }, ...formExtraDepts];
+      const temporaryPassword = generateTemporaryPassword();
       const newPerson: Person = {
         id: 'p_' + generateUUID(),
         name: formName.trim(),
@@ -575,14 +579,20 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
         motherName: formMotherName.trim() || undefined,
         ...(formRole !== 'Membro' ? {
           username: generateUsername(formRole, formName),
-          password: await hashPassword('mudar123'),
+          password: await hashPassword(temporaryPassword),
           passwordChanged: false
         } : {})
       };
       onUpdatePeople([...db.people, newPerson]);
+      if (formRole !== 'Membro') announceCredentials(newPerson.id, newPerson.username, temporaryPassword);
     }
 
     setIsModalOpen(false);
+  };
+
+  const announceCredentials = (personId: string, username: string | undefined, plain: string) => {
+    rememberTemporaryPassword(personId, plain);
+    alert(`Acesso criado.\nUsuário: ${username}\nSenha temporária: ${plain}\n\nAnote ou envie agora: ela não poderá ser consultada depois.`);
   };
 
   const handleDelete = (id: string) => {
@@ -751,9 +761,9 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
         duplicatesCount++;
       } else {
         let targetId = 'p_' + generateUUID();
-        if (item.id === 'census_235') targetId = 'p_ys_66'; // Poliany
-        else if (item.id === 'census_53') targetId = 'p_ys_67'; // Samuel
-        else if (item.id === 'census_56') targetId = 'p_ys_68'; // Fabricia
+        if (item.id === 'census_235') targetId = 'p_ys_66';
+        else if (item.id === 'census_53') targetId = 'p_ys_67';
+        else if (item.id === 'census_56') targetId = 'p_ys_68';
 
         const newPerson: Person = {
           id: targetId,
@@ -795,9 +805,9 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
       return;
     }
     let targetId = 'p_' + generateUUID();
-    if (item.id === 'census_235') targetId = 'p_ys_66'; // Poliany
-    else if (item.id === 'census_53') targetId = 'p_ys_67'; // Samuel
-    else if (item.id === 'census_56') targetId = 'p_ys_68'; // Fabricia
+    if (item.id === 'census_235') targetId = 'p_ys_66';
+    else if (item.id === 'census_53') targetId = 'p_ys_67';
+    else if (item.id === 'census_56') targetId = 'p_ys_68';
 
     const newPerson: Person = {
       id: targetId,
@@ -828,9 +838,9 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
         <div className="people-page-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                     {(session.role === 'Pastor' || session.role === 'Secretaria Geral' || session.role === 'Pastor Admin') && (
                       <>
-                        <button className="btn btn-secondary btn-sm" onClick={() => { setSimulatedPeople([...CENSUS_DATA]); setIsCensusSimulatorOpen(true); }}>
+                        {CENSUS_DATA.length > 0 && <button className="btn btn-secondary btn-sm" onClick={() => { setSimulatedPeople([...CENSUS_DATA]); setIsCensusSimulatorOpen(true); }}>
                           <FileSpreadsheet size={16} style={{ color: 'var(--power-orange)' }} /> Simular Censo Google Sheets
-                        </button>
+                        </button>}
                         <button className="btn btn-secondary btn-sm" onClick={() => setIsImportModalOpen(true)}>
                           <FileSpreadsheet size={16} style={{ color: '#10b981' }} /> Importar CSV
                         </button>
@@ -1461,7 +1471,7 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
                       </button>
                       {/* Botão de Enviar Credenciais por WhatsApp */}
                       {((p.role === 'Multiplicador' && ['Líder', 'Pastor', 'Secretaria Geral', 'Pastor Admin'].includes(session.role)) || (p.role === 'Líder' && ['Pastor', 'Secretaria Geral', 'Pastor Admin'].includes(session.role)) || (p.role === 'Secretaria Geral' && ['Pastor', 'Pastor Admin'].includes(session.role)) || (p.role === 'Pastor' && ['Pastor', 'Pastor Admin'].includes(session.role))) && p.username && (
-                        <button className="btn btn-secondary btn-sm" style={{ padding: '0.45rem 0.75rem', display: 'flex', alignItems: 'flex-start', gap: '0.25rem', borderColor: '#10b981', color: '#10b981', background: 'rgba(16, 185, 129, 0.05)', fontWeight: 700 }} onClick={() => { const password = p.passwordChanged ? '(senha pessoal já definida)' : 'mudar123'; const message = `Olá, *${p.name}*!\n\nSeja bem-vindo ao *Multiplica PLUS*!\n\n🌐 *Acesse o app:* https://multiplicaplus.com.br\n👤 *Usuário:* \`${p.username}\`\n🔑 *Senha Temporária:* \`${password}\`\n\n_Obs: No primeiro acesso, altere para sua senha pessoal._\n\nDeus abençoe! 🙏✨`; const encoded = encodeURIComponent(message); window.open(`https://api.whatsapp.com/send?phone=55${p.phone}&text=${encoded}`, '_blank'); }}>
+                        <button className="btn btn-secondary btn-sm" style={{ padding: '0.45rem 0.75rem', display: 'flex', alignItems: 'flex-start', gap: '0.25rem', borderColor: '#10b981', color: '#10b981', background: 'rgba(16, 185, 129, 0.05)', fontWeight: 700 }} onClick={() => { const message = `Olá, *${p.name}*!\n\nSeja bem-vindo ao *Multiplica PLUS*!\n\n🌐 *Acesse o app:* https://multiplicaplus.com.br\n👤 *Usuário:* \`${p.username}\`\n${temporaryPasswordLine(p.id)}\n\n_Obs: No primeiro acesso, altere para sua senha pessoal._\n\nDeus abençoe! 🙏✨`; const encoded = encodeURIComponent(message); window.open(`https://api.whatsapp.com/send?phone=55${p.phone}&text=${encoded}`, '_blank'); }}>
                         <Phone size={12} /> Enviar Credenciais
                       </button>
                     )}
@@ -1865,7 +1875,7 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
                 <code style={{ background: '#e0f2fe', padding: '0.2rem 0.4rem', borderRadius: '4px', display: 'block', marginTop: '0.35rem', fontFamily: 'monospace' }}>
                   Nome, Telefone, Departamento, Funcao, Nascimento, Inicio
                 </code>
-                <p style={{ marginTop: '0.5rem', fontSize: '0.8rem' }}>Exemplo de Funções válidas: Membro, Líder, Multiplicador. Líderes e Multiplicadores receberão automaticamente o acesso com senha padrão <strong>mudar123</strong>.</p>
+                <p style={{ marginTop: '0.5rem', fontSize: '0.8rem' }}>Exemplo de Funções válidas: Membro, Líder, Multiplicador. Líderes e Multiplicadores receberão uma senha temporária individual.</p>
               </div>
 
               <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-start' }}>
@@ -2528,7 +2538,7 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
                         <strong>Senha:</strong> {selectedPersonForDetails.passwordChanged ? (
                           <span style={{ color: '#10b981', fontWeight: 600 }}>Modificada pelo usuário</span>
                         ) : (
-                          <code style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '0.1rem 0.3rem', borderRadius: '4px' }}>mudar123</code>
+                          <code style={{ background: 'rgba(15, 23, 42, 0.5)', padding: '0.1rem 0.3rem', borderRadius: '4px' }}>{issuedTemporaryPassword(selectedPersonForDetails.id) || 'temporária (redefina para gerar outra)'}</code>
                         )}
                       </div>
                     </div>
@@ -2539,8 +2549,7 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
                           className="btn btn-secondary btn-small"
                           style={{ borderColor: '#10b981', color: '#10b981', background: 'rgba(15, 23, 42, 0.6)', margin: 0 }}
                           onClick={() => {
-                            const password = selectedPersonForDetails.passwordChanged ? '(senha pessoal já definida)' : 'mudar123';
-                            const message = `Olá, *${selectedPersonForDetails.name}*!\n\nSeja bem-vindo ao *Multiplica PLUS*!\n\n🌐 *Acesse o app:* https://multiplicaplus.com.br\n👤 *Usuário:* \`${selectedPersonForDetails.username}\`\n🔑 *Senha Temporária:* \`${password}\`\n\n_Obs: No primeiro acesso, altere para sua senha pessoal._\n\nDeus abençoe! 🙏✨`;
+                            const message = `Olá, *${selectedPersonForDetails.name}*!\n\nSeja bem-vindo ao *Multiplica PLUS*!\n\n🌐 *Acesse o app:* https://multiplicaplus.com.br\n👤 *Usuário:* \`${selectedPersonForDetails.username}\`\n${temporaryPasswordLine(selectedPersonForDetails.id)}\n\n_Obs: No primeiro acesso, altere para sua senha pessoal._\n\nDeus abençoe! 🙏✨`;
                             const encoded = encodeURIComponent(message);
                             window.open(`https://api.whatsapp.com/send?phone=55${selectedPersonForDetails.phone}&text=${encoded}`, '_blank');
                           }}
@@ -2553,10 +2562,9 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
                             className="btn btn-danger btn-small"
                             style={{ borderColor: '#ef4444', color: '#ef4444', background: 'rgba(15, 23, 42, 0.6)', margin: 0 }}
                             onClick={() => {
-                              const customPassword = window.prompt('Informe a nova senha para este usuário (deixe em branco para resetar para mudar123):', '');
+                              const customPassword = window.prompt('Informe a nova senha para este usuário (deixe em branco para gerar uma senha temporária):', '');
                               if (customPassword === null) return;
-                              onResetPassword(selectedPersonForDetails.id, customPassword.trim() || 'mudar123');
-                              alert(`Senha de ${selectedPersonForDetails.name} foi redefinida com sucesso.`);
+                              onResetPassword(selectedPersonForDetails.id, customPassword.trim());
                             }}
                           >
                             Redefinir Senha
