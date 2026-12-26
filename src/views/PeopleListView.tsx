@@ -2,7 +2,7 @@
 import { getLocalDateISO } from '../utils/localDate';
 import { useState, useEffect, useMemo } from 'react';
 import type { AppDatabase, Person, UserSession } from '../services/db';
-import { calculateConsecutiveAbsences, personInDepartment, personHasRole, generateUUID, canUserSelectDepartment, getUserAllowedDepartments, getDepartmentTheme, getVisibleDepartments, compareByName, hashPassword } from '../services/db';
+import { calculateConsecutiveAbsences, hasUsableAttendance, personInDepartment, personHasRole, generateUUID, canUserSelectDepartment, getUserAllowedDepartments, getDepartmentTheme, getVisibleDepartments, compareByName, hashPassword } from '../services/db';
 import { Search, UserPlus, Phone, User, Trash2, Edit3, FileSpreadsheet, AlertTriangle, Network, ChevronDown, ChevronUp, MessageCircle } from 'lucide-react';
 import { CENSUS_DATA } from '../services/census_data';
 
@@ -424,10 +424,14 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
   // A busca/filtros continuam considerando todo o cadastro; carregar mais
   // expande o cálculo junto com os cartões, sem custo para membros ocultos.
   const absencesMap = useMemo(() => {
-    const map = new Map<string, number>();
+    const map = new Map<string, number | null>();
+    const today = getLocalDateISO();
     for (const p of visiblePeople) {
       if (p.deleted) continue;
-      map.set(p.id, calculateConsecutiveAbsences(p.id, p.department, p.startDate || '2026-01-01', db.attendances));
+      const start = p.startDate || '2026-01-01';
+      map.set(p.id, hasUsableAttendance(p.department, start, db.attendances, today)
+        ? calculateConsecutiveAbsences(p.id, p.department, start, db.attendances)
+        : null);
     }
     return map;
   }, [visiblePeople, db.attendances]);
@@ -992,12 +996,16 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
         {visiblePeople.map(p => {
           const isExpanded = expandedPersonId === p.id;
           const cleanPhone = p.phone ? p.phone.replace(/\D/g, '') : '';
-          const absences = absencesMap.get(p.id) || 0;
+          const absences = absencesMap.get(p.id);
             
           let badgeColor = '#10b981';
           let badgeBg = 'rgba(16, 185, 129, 0.08)';
-          let badgeText = 'Frequente';
-          if (absences === 1) {
+          let badgeText = 'Sem faltas registradas';
+          if (absences == null) {
+            badgeColor = '#64748b';
+            badgeBg = 'rgba(100, 116, 139, 0.10)';
+            badgeText = 'Sem dados suficientes';
+          } else if (absences === 1) {
             badgeColor = '#d97706';
             badgeBg = 'rgba(245, 158, 11, 0.08)';
             badgeText = 'Atenção (1 Falta)';
@@ -2611,3 +2619,4 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
     </div>
   );
 };
+

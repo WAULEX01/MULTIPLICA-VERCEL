@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { syncStatus } from './utils/syncStatus';
 // src/App.tsx
 // Force rebuild hash to bypass cache
 console.log("CACHE_BUSTER_V21_V78_SYNC_CONSISTENCY");
@@ -47,19 +48,10 @@ const BirthdaysView = lazy(() => import('./views/BirthdaysView').then(module => 
 const SettingsView = lazy(() => import('./views/SettingsView').then(module => ({ default: module.SettingsView })));
 const SpecialMissionsView = lazy(() => import('./views/SpecialMissionsView').then(module => ({ default: module.SpecialMissionsView })));
 
-// Indicador de sincronização — bolinha discreta no canto superior direito
-// 🔴 Vermelho = offline | 🟠 Laranja = conectado sincronizando | 🟢 Verde = sincronizado
-const SyncIndicator = ({ isSyncing, hasPendingSync, isOnline }: { isSyncing: boolean; hasPendingSync: boolean; isOnline: boolean }) => {
-  const getColor = () => {
-    if (!isOnline) return '#ef4444';        // vermelho: offline
-    if (isSyncing || hasPendingSync) return '#f97316';        // laranja: sincronizando
-    return '#22c55e';                       // verde: sincronizado
-  };
-  const getTooltip = () => {
-    if (!isOnline) return 'Offline';
-    if (isSyncing) return 'Sincronizando...';
-    return hasPendingSync ? 'Envio pendente' : 'Sem pendências locais';
-  };
+// A cor confirma comunicação recente, não que toda a cópia local esteja íntegra.
+const SyncIndicator = ({ status }: { status: ReturnType<typeof syncStatus> }) => {
+  const getColor = () => status.color;
+  const getTooltip = () => status.detail;
   return (
     <div className="mp95-sync-dot" title={getTooltip()} style={{
       position: 'fixed',
@@ -633,9 +625,11 @@ export default function App() {
         setHasInitialServerSnapshot(true);
         const syncedAt = new Date().toISOString();
         setLastSyncedAt(syncedAt);
+        setSyncConnectionError(false);
         try { localStorage.setItem('pm_last_synced_at', syncedAt); } catch {}
         console.log('[Outbox] Pós-push pull aplicado — estado local sincronizado com Supabase');
       } catch (pullErr) {
+        setSyncConnectionError(true);
         console.warn('[Outbox] Pull pós-push falhou (push já confirmado):', pullErr);
       }
 
@@ -814,6 +808,13 @@ export default function App() {
   const [lastSyncedAt, setLastSyncedAt] = useState<string>(() => {
     try { return localStorage.getItem('pm_last_synced_at') || ''; } catch { return ''; }
   });
+  const [syncConnectionError, setSyncConnectionError] = useState(false);
+  const [syncClock, setSyncClock] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setSyncClock(Date.now()), 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const currentSyncStatus = syncStatus({online: isOnline, syncing: isSyncing, pending: hasPendingSync, lastResponse: lastSyncedAt, error: syncConnectionError, now: Math.max(syncClock, Date.now())});
   const [hasInitialServerSnapshot, setHasInitialServerSnapshot] = useState<boolean>(() => isCurrentDataGenerationActive());
 
   // Evita reordenar a lista de perfis online a cada troca de tela, abertura
@@ -980,6 +981,7 @@ export default function App() {
           try { localStorage.setItem('pm_server_revision', String(confirmedRevision)); } catch {}
           const syncedAt = new Date().toISOString();
           setLastSyncedAt(syncedAt);
+          setSyncConnectionError(false);
           try { localStorage.setItem('pm_last_synced_at', syncedAt); } catch {}
           console.log('[Outbox] Patches confirmados e delta canônico do Supabase aplicado');
           // Aviso de conclusão aparece e some sozinho em ~2,5s (não fica preso)
@@ -1050,6 +1052,7 @@ export default function App() {
               localStorage.setItem(AUTO_RECONCILE_KEY, AUTO_RECONCILE_VALUE);
               const syncedAt = new Date().toISOString();
               setLastSyncedAt(syncedAt);
+              setSyncConnectionError(false);
               try { localStorage.setItem('pm_last_synced_at', syncedAt); } catch {}
               initialSnapshotLoadedRef.current = true;
               setHasInitialServerSnapshot(true);
@@ -1168,7 +1171,7 @@ export default function App() {
           }
           
           const cloudData = await apiGetData();
-          if (!cloudData || cloudData.error) return;
+          if (!cloudData || cloudData.error) { setSyncConnectionError(true); return; }
           if (cloudData.appVersion && isVersionNewer(cloudData.appVersion, APP_VERSION)) {
             if ('serviceWorker' in navigator) {
               const registrations = await navigator.serviceWorker.getRegistrations();
@@ -1220,12 +1223,13 @@ export default function App() {
           setHasInitialServerSnapshot(true);
           const syncedAt = new Date().toISOString();
           setLastSyncedAt(syncedAt);
+          setSyncConnectionError(false);
           try { localStorage.setItem('pm_last_synced_at', syncedAt); } catch {}
           console.log(`[Sync] ⬇ FULL OK: rev ${nextRevision} | pessoas: ${nextDb.people?.length || 0}`);
         } else {
           // ═══ DELTA INCREMENTAL — eficiente, só traz mudanças ═══
           const delta = await apiPullChanges(serverRevisionRef.current);
-          if (!delta || delta.error) return;
+          if (!delta || delta.error) { setSyncConnectionError(true); return; }
           if (delta.appVersion && isVersionNewer(delta.appVersion, APP_VERSION)) {
             if ('serviceWorker' in navigator) {
               const registrations = await navigator.serviceWorker.getRegistrations();
@@ -1278,12 +1282,14 @@ export default function App() {
           setHasInitialServerSnapshot(true);
           const syncedAt = new Date().toISOString();
           setLastSyncedAt(syncedAt);
+          setSyncConnectionError(false);
           try { localStorage.setItem('pm_last_synced_at', syncedAt); } catch {}
           const changedEntities = delta.changes ? Object.keys(delta.changes).filter(k => delta.changes[k]?.length > 0) : [];
           console.log(`[Sync] ⬇ DELTA: rev ${nextRevision} | ${delta.reset_required ? 'RESET' : 'delta'} | ${changedEntities.length > 0 ? changedEntities.join(', ') : 'sem mudanças'}`);
         }
         consecutiveFailuresRef.current = 0;
       } catch (e) {
+        setSyncConnectionError(true);
         console.warn('[Polling] Falha ao buscar dados:', e);
         consecutiveFailuresRef.current++;
       } finally {
@@ -2044,6 +2050,7 @@ export default function App() {
       setHasInitialServerSnapshot(true);
       const syncedAt = new Date().toISOString();
       setLastSyncedAt(syncedAt);
+      setSyncConnectionError(false);
       localStorage.setItem('pm_last_synced_at', syncedAt);
       const activeCount = finalDB.people.filter(p => p.status === 'Ativo' && !p.deleted).length;
       alert(`Cache substituído pelo Supabase com sucesso. Membros ativos: ${activeCount}. Revisão: ${confirmedRevision}.`);
@@ -2213,7 +2220,7 @@ export default function App() {
           {versionNotice.text}
         </div>
       )}
-      <SyncIndicator isSyncing={isSyncing} hasPendingSync={hasPendingSync} isOnline={isOnline} />
+      <SyncIndicator status={currentSyncStatus} />
       {/* Animação spin movida para App.css */}
       <style>{`
         @keyframes spin {
@@ -2323,7 +2330,7 @@ export default function App() {
             <small>Multiplica Plus · IEAD-JOTA</small></div>
         </div>
         <div className="mp95-header-tools">
-          <span className="mp95-version" title={lastSyncedAt ? `Última sincronização: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando sincronização'}>{APP_VERSION} · {!isOnline ? 'Offline' : hasPendingSync ? 'Pendente' : isSyncing ? 'Sincronizando' : 'Online'}</span>
+          <span className="mp95-version" title={lastSyncedAt ? `Última resposta do banco: ${new Date(lastSyncedAt).toLocaleString('pt-BR')}` : 'Aguardando resposta do banco'}>{APP_VERSION} · {currentSyncStatus.label}</span>
           <details className="mp95-tools">
             <summary aria-label="Abrir controles do aplicativo"><MoreHorizontal size={21}/><span>Controles</span></summary>
             <div className="mp95-tools-panel">
@@ -2427,7 +2434,7 @@ export default function App() {
             <button type="button" onClick={()=>handleNavigate('inicio')}>Início</button>
             <span>›</span>{menuItems.find(item=>item.id===currentPage)?.label}
           </div>}
-          <SyncContext.Provider value={{isOnline,isSyncing,hasPendingSync,lastSyncedAt,serverRevision}}>
+          <SyncContext.Provider value={{isOnline,isSyncing,hasPendingSync,lastSyncedAt,serverRevision,status:currentSyncStatus}}>
             <div key={[activeSession.code,activeSession.role,activeSession.department,currentPage].join('|')} className="mp95-screen">{renderView()}</div>
           </SyncContext.Provider>
         </Suspense>
@@ -2555,3 +2562,4 @@ export default function App() {
     </div>
   );
 }
+
