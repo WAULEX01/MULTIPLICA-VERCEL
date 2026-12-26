@@ -177,7 +177,6 @@ export interface AppDatabase {
 const STORAGE_KEY = 'multiplica_plus_db';
 const LAST_VERSION_KEY = 'pm_last_app_version';
 
-import { INITIAL_PEOPLE } from './initial_people';
 // gender logic no longer needs this import
 
 const INITIAL_DEPARTMENTS: Department[] = [
@@ -1148,25 +1147,6 @@ export async function validateCredentials(db: AppDatabase, username: string, pas
 
   // Find person with matching role (not Membro) and credentials
   for (const p of db.people) {
-    if (
-      p.role !== 'Membro' &&
-      p.status === 'Ativo' &&
-      !p.deleted &&
-      p.username?.toUpperCase() === normalizedUser &&
-      await verifyPassword(normalizedPass, p.password)
-    ) {
-      return {
-        code: p.username || p.id,
-        role: p.role as any,
-        name: p.name,
-        department: p.role === 'Pastor Admin' || p.role === 'Pastor' || p.role === 'Secretaria Geral' ? undefined : p.department,
-        personId: p.id
-      };
-    }
-  }
-
-  // Fallback to initial people if local cache isn't fully loaded yet
-  for (const p of INITIAL_PEOPLE) {
     if (
       p.role !== 'Membro' &&
       p.status === 'Ativo' &&

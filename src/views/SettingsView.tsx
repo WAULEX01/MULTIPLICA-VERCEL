@@ -174,14 +174,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const log: string[] = [];
     log.push("Iniciando otimização e reparo do banco de dados...");
     let fixedDepts = 0;
-    let fixedPasswords = 0;
     let cleanedNames = 0;
     let cleanedPhones = 0;
 
     // Valid departments list
     const deptNames = db.departments.map(d => d.name);
-
-    const hashedDefaultPassword = await hashPassword('mudar123');
 
     const optimizedPeople = await Promise.all(db.people.map(async (p) => {
       let updated = { ...p };
@@ -208,20 +205,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         fixedDepts++;
       }
 
-      // 4. Clean provisory passwords for leaders/multipliers if blank
-      if (p.role !== 'Membro' && !p.password) {
-        updated.password = hashedDefaultPassword;
-        updated.passwordChanged = false;
-        fixedPasswords++;
-      }
-
       return updated;
     }));
 
     log.push(`✓ Telefones corrigidos/higienizados: ${cleanedPhones}`);
     log.push(`✓ Nomes com espaçamentos corrigidos: ${cleanedNames}`);
     log.push(`✓ Membros com departamento inválido realocados: ${fixedDepts}`);
-    log.push(`✓ Senhas provisórias de líderes corrigidas: ${fixedPasswords}`);
     log.push("✓ Varredura e otimização de banco local concluída.");
     log.push("Otimização gravada localmente com sucesso! Pronto para sincronizar.");
 

@@ -8,6 +8,7 @@ import { initializeDBAsync, saveDB, getWeekKey, createWeeklyMissionIfMissing, is
 import { apiGetData, apiGetVersionInfo, apiPullChanges, apiPushPatches, apiLogout, apiSubscribeToChanges, apiSwitchDepartment } from './services/api';
 import { persistPreUpdateCheckpoint } from './services/versionSync';
 import { enqueueDatabaseChanges } from './services/syncEngine';
+import { generateTemporaryPassword, rememberTemporaryPassword } from './utils/temporaryPassword';
 import { applyServerDelta, normalizeServerEntity, applyPendingSyncOverlay } from './services/serverDelta';
 import {
   APP_VERSION,
@@ -1429,7 +1430,8 @@ export default function App() {
 
   const resetPersonPassword = async (personId: string, newPassword?: string) => {
     if (!db) return;
-    const plain = newPassword && newPassword.trim() ? newPassword.trim() : 'mudar123';
+    const plain = newPassword && newPassword.trim() ? newPassword.trim() : generateTemporaryPassword();
+    rememberTemporaryPassword(personId, plain);
     const hashed = await hashPassword(plain);
     const newPeople = db.people.map(p => {
       if (p.id === personId) {
@@ -1438,7 +1440,7 @@ export default function App() {
       return p;
     });
     updateDatabase({ ...db, people: newPeople });
-    alert(`Senha ${plain === 'mudar123' ? "resetada para 'mudar123'" : "definida"} com sucesso.`);
+    alert(`Nova senha temporária: ${plain}\n\nAnote ou envie agora: ela não poderá ser consultada depois.`);
   };
 
   // ⚠️ SISTEMA DE SINCRONIZAÇÃO FINALIZADO v5.8.0 — Não alterar version/updatedAt
@@ -2166,8 +2168,10 @@ export default function App() {
         return last ? `${prefix}_${first}.${last}` : `${prefix}_${first}`;
       };
 
+      const newPersonId = 'p_' + generateUUID();
+      const temporaryPassword = generateTemporaryPassword();
       const newPerson: Person = {
-        id: 'p_' + generateUUID(),
+        id: newPersonId,
         name: nome.trim(),
         phone: phone ? phone.replace(/\D/g, '') : '',
         department: department,
@@ -2179,11 +2183,15 @@ export default function App() {
         observations: observations ? observations.trim() : '',
         ...(role !== 'Membro' ? {
           username: generateUsername(role, nome),
-          password: await hashPassword('mudar123'),
+          password: await hashPassword(temporaryPassword),
           passwordChanged: false
         } : {})
       };
       updatePeople([...db.people, newPerson]);
+      if (role !== 'Membro') {
+        rememberTemporaryPassword(newPersonId, temporaryPassword);
+        alert(`Acesso criado.\nUsuário: ${newPerson.username}\nSenha temporária: ${temporaryPassword}\n\nAnote ou envie agora: ela não poderá ser consultada depois.`);
+      }
     } else {
       if (!nome || !phone) return;
       const newDept: Department = {
@@ -2232,12 +2240,12 @@ export default function App() {
               </h3>
             </div>
             <p style={{ fontSize: '0.875rem', color: 'var(--power-muted)', textAlign: 'center', marginBottom: '1.5rem' }}>
-              Olá, <strong>{session?.name}</strong>! Este é seu primeiro acesso com a senha padrão. Por favor, defina uma nova senha segura para continuar.
+              Olá, <strong>{session?.name}</strong>! Este é seu primeiro acesso com a senha temporária. Por favor, defina uma nova senha segura para continuar.
             </p>
             <form onSubmit={(e) => {
               e.preventDefault();
-              if (!newPassword || newPassword.trim() === 'mudar123' || newPassword.trim().length < 4) {
-                setPwdError('A senha deve ter pelo menos 4 caracteres e não pode ser a senha padrão "mudar123".');
+              if (!newPassword || newPassword.trim().length < 6) {
+                setPwdError('A senha deve ter pelo menos 6 caracteres.');
                 return;
               }
               if (!db || !session) return;
