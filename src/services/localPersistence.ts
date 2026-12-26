@@ -109,3 +109,34 @@ export function scheduleIndexedDbSnapshot(
     }, 180);
   });
 }
+
+const ORPHANS_KEY = 'registros_somente_locais';
+export interface OrphanStore { scopeKey: string; rows: Array<{ type: string; row: any; at: string }> }
+
+/** Guarda à parte o que existia só neste aparelho; nada é reenviado automaticamente. */
+export async function keepOrphans(scopeKey: string, orphans: Array<{ type: string; row: any }>): Promise<boolean> {
+  if (orphans.length === 0) return true;
+  try {
+    const db = await openCacheDatabase();
+    const at = new Date().toISOString();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const read = store.get(ORPHANS_KEY);
+      read.onsuccess = () => {
+        const saved = (read.result as OrphanStore[] | undefined) || [];
+        const mine = saved.find(entry => entry.scopeKey === scopeKey) || { scopeKey, rows: [] };
+        const known = new Set(mine.rows.map(r => `${r.type}:${JSON.stringify(r.row)}`));
+        const added = orphans.filter(o => !known.has(`${o.type}:${JSON.stringify(o.row)}`)).map(o => ({ ...o, at }));
+        store.put([...saved.filter(e => e.scopeKey !== scopeKey), { scopeKey, rows: [...mine.rows, ...added] }], ORPHANS_KEY);
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('INDEXEDDB_WRITE_FAILED'));
+      tx.onabort = () => reject(tx.error || new Error('INDEXEDDB_WRITE_ABORTED'));
+    });
+    return true;
+  } catch (error) {
+    console.warn('[Cache] Não foi possível guardar registros somente locais:', error);
+    return false;
+  }
+}

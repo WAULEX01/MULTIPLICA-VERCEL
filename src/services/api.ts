@@ -83,6 +83,16 @@ export async function apiPullChanges(sinceRevision: number) {
   });
 }
 
+/** null quando a função ainda não existe no banco; o app segue com o cálculo local identificado. */
+export async function apiGetAttendanceIndicators(): Promise<any | null> {
+  const { data, error } = await supabase.rpc('mp_get_attendance_indicators', { p_session_token: assertSessionToken() });
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') return null;
+    throw new Error(error.message || 'Falha em mp_get_attendance_indicators');
+  }
+  return data;
+}
+
 export async function apiGetVersionInfo() {
   try {
     const response = await fetch('/version.json', {

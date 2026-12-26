@@ -1,4 +1,4 @@
-import { getSyncQueue } from './db';
+import { getOwnSyncQueue } from './db';
 import type { AppDatabase } from './db';
 
 export type ServerDelta = Partial<Record<
@@ -131,7 +131,7 @@ export function applyServerDelta(
  * ainda está segura na Outbox. O Supabase continua sendo a fonte oficial.
  */
 export function applyPendingSyncOverlay(database: AppDatabase): AppDatabase {
-  const queue = getSyncQueue();
+  const queue = getOwnSyncQueue();
   if (queue.length === 0) return database;
   const next: any = { ...database };
   for (const item of config) {
@@ -144,7 +144,11 @@ export function applyPendingSyncOverlay(database: AppDatabase): AppDatabase {
       const id = String(q.itemId || '');
       if (!id) continue;
       const pos = positions.get(id);
-      const current: any = pos === undefined ? { [item.pk]: id } : { ...rows[pos] };
+      const current: any = pos === undefined
+        // O servidor ainda não tem o registro: usa a cópia inteira da operação,
+        // não só os campos editados, para não exibir um cadastro sem nome.
+        ? { ...(q.data || {}), [item.pk]: id }
+        : { ...rows[pos] };
       if (item.entity === 'attendances' && ('presentIdsAdd' in patch || 'presentIdsRemove' in patch)) {
         const set = new Set<string>(Array.isArray(current.presentIds) ? current.presentIds : []);
         for (const pid of patch.presentIdsAdd || []) set.add(String(pid));

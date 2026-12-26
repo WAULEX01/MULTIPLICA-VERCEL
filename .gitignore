@@ -12,3 +12,6 @@ dist/
 *.aab
 *.jks
 deploy_batch.txt
+
+# Regras de permissão exportadas de produção: não publicar em repositório aberto.
+tests/sql/funcoes_producao.sql

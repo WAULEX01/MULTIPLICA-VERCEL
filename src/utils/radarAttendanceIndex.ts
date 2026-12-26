@@ -1,5 +1,6 @@
 import { isSameDepartment } from '../services/db';
 import type { AttendanceRecord } from '../services/db';
+import { officialWeeksFor } from '../services/attendanceIndicators';
 
 type WeekDate = { week: string; latestDate: string };
 
@@ -139,7 +140,13 @@ export function getCachedRadarAttendanceIndex(
 ): CachedRadarIndex {
   const cached = radarIndexCache.get(attendances);
   if (cached?.date === today) return cached.value;
-  const value = createRadarAttendanceIndex(attendances, today);
+  const local = createRadarAttendanceIndex(attendances, today);
+  // Mesmo número da lista de membros quando o banco já calculou o indicador.
+  const value: CachedRadarIndex = {
+    ...local,
+    calculateAbsences: (personId, department, startDate) =>
+      officialWeeksFor(personId, department, today) ?? local.calculateAbsences(personId, department, startDate),
+  };
   radarIndexCache.set(attendances, { date: today, value });
   return value;
 }

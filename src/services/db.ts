@@ -4,6 +4,7 @@ import { APP_VERSION, DATA_GENERATION, DATA_GENERATION_KEY, PENDING_GENERATION_K
 import { readIndexedDbSnapshot, scheduleIndexedDbSnapshot } from './localPersistence';
 import { getCachedRadarAttendanceIndex } from '../utils/radarAttendanceIndex';
 import { getLocalDateISO } from '../utils/localDate';
+import { getReplicaMeta, parseReplicaMeta, setReplicaMeta, type ReplicaMeta } from './replicaMeta';
 
 export interface Syncable {
   updatedAt?: string;
@@ -1035,7 +1036,10 @@ const emptyDatabase = (): AppDatabase => ({
 type PersistedDatabaseEnvelope = {
   generation: string;
   database: AppDatabase;
+  /** Gravada na mesma transação dos dados; ausente em cópias antigas. */
+  meta?: ReplicaMeta | null;
 };
+const FALLBACK_META_KEY = 'pm_replica_meta';
 
 const normalizeDatabaseCache = (value: any): AppDatabase => {
   const parsed = value && typeof value === 'object' ? value : {};
@@ -1073,12 +1077,16 @@ export function initializeDB(): AppDatabase {
 
 export async function initializeDBAsync(): Promise<AppDatabase> {
   const fallback = initializeDB();
+  setReplicaMeta(null);
   if (!isCurrentDataGenerationActive()) return fallback;
 
   const indexed = await readIndexedDbSnapshot<PersistedDatabaseEnvelope>();
   if (indexed?.generation === DATA_GENERATION && indexed.database) {
+    setReplicaMeta(parseReplicaMeta(indexed.meta));
     return normalizeDatabaseCache(indexed.database);
   }
+
+  try { setReplicaMeta(parseReplicaMeta(JSON.parse(localStorage.getItem(FALLBACK_META_KEY) || 'null'))); } catch { setReplicaMeta(null); }
 
   // Migração gradual: no primeiro uso da nova camada, copia o cache legado para
   // IndexedDB sem removê-lo. O envelope inclui a geração para impedir que uma
@@ -1087,6 +1095,7 @@ export async function initializeDBAsync(): Promise<AppDatabase> {
     const envelope: PersistedDatabaseEnvelope = {
       generation: DATA_GENERATION,
       database: fallback,
+      meta: getReplicaMeta(),
     };
     await scheduleIndexedDbSnapshot(envelope, () => {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fallback)); } catch {}
@@ -1098,14 +1107,18 @@ export async function initializeDBAsync(): Promise<AppDatabase> {
 export async function saveDB(db: AppDatabase): Promise<void> {
   // Snapshot grande: IndexedDB usa structured clone e não bloqueia a thread
   // principal com JSON.stringify/localStorage em cada alteração.
+  const meta = getReplicaMeta();
   const envelope: PersistedDatabaseEnvelope = {
     generation: DATA_GENERATION,
     database: db,
+    meta,
   };
   await scheduleIndexedDbSnapshot(envelope, () => {
     // Fallback somente quando IndexedDB não existe/falha. A Outbox continua
     // separada no localStorage e nunca depende deste snapshot.
+    // Dados primeiro, revisão depois: se faltar espaço, a revisão não avança.
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    localStorage.setItem(FALLBACK_META_KEY, JSON.stringify(meta));
   });
 }
 
@@ -1525,6 +1538,17 @@ export interface SyncQueueItem {
   operation?: 'CREATE' | 'UPDATE' | 'DELETE';
   retryCount?: number;
   inFlight?: boolean;
+  /** Já saiu pela rede e o servidor ainda não disse se aplicou. Não pode ser alterada. */
+  attempted?: boolean;
+  /** Valores que o usuário via quando editou; permitem distinguir conflito real. */
+  baseValues?: Record<string, any>;
+  /** Quem fez a alteração. Outra conta no mesmo aparelho não pode enviá-la. */
+  ownerId?: string;
+  lastError?: string;
+  /** O banco recusou por permissão. Continua guardada e só é tentada de novo após um dia. */
+  refusedAt?: string;
+  /** Conflito real: aguarda decisão, continua guardada e não é enviada. */
+  conflict?: { serverVersion: number; fields: Record<string, { local: any; server: any }> };
   timestamp: string;
   generation: string;
   clientVersion: string;
@@ -1594,6 +1618,50 @@ const mergeQueuePatches = (previous: Record<string, any>, incoming: Record<strin
   return merged;
 };
 
+/** Conta autenticada neste aparelho; '' quando não há sessão. */
+export function currentQueueOwner(): string {
+  try { return String(JSON.parse(localStorage.getItem('multiplica_plus_session') || 'null')?.personId || ''); } catch { return ''; }
+}
+
+const belongsTo = (item: SyncQueueItem, owner: string) => !item.ownerId || item.ownerId === owner;
+
+/** Operações desta conta. Itens antigos, sem autor registrado, continuam incluídos. */
+export function getOwnSyncQueue(owner = currentQueueOwner()): SyncQueueItem[] {
+  return getSyncQueue().filter(item => belongsTo(item, owner));
+}
+
+const TELEMETRY_FIELDS = new Set(['lastActive', 'loginCount', 'timeOnlineSeconds', 'interactionCount']);
+const REFUSED_RETRY_MS = 24 * 60 * 60 * 1000;
+
+/** Gerada pelo próprio app (auditoria, tempo de uso); não é trabalho do usuário. */
+export function isTechnicalOperation(item: Pick<SyncQueueItem, 'type' | 'patch'>): boolean {
+  if (item.type === 'activityLogs') return true;
+  const fields = Object.keys(item.patch || {});
+  return item.type === 'people' && fields.length > 0 && fields.every(f => TELEMETRY_FIELDS.has(f));
+}
+
+/**
+ * O que justifica avisar "Pendente". Registro automático que o banco recusa por
+ * permissão deixava o aviso aceso para sempre e escondia pendências reais.
+ */
+export function getPendingSyncQueue(owner = currentQueueOwner()): SyncQueueItem[] {
+  return getOwnSyncQueue(owner).filter(item => !(item.refusedAt && isTechnicalOperation(item)));
+}
+
+/**
+ * Uma operação por registro em cada envio, na ordem em que foram feitas. Um
+ * registro em conflito segura as edições seguintes dele, nunca as dos outros.
+ */
+export function getSendableQueue(owner = currentQueueOwner()): SyncQueueItem[] {
+  const seen = new Set<string>();
+  return getOwnSyncQueue(owner).filter(item => {
+    const key = `${item.type}:${item.itemId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return !item.conflict && !(item.refusedAt && Date.now() - Date.parse(item.refusedAt) < REFUSED_RETRY_MS);
+  });
+}
+
 export function addToSyncQueue(
   type: string,
   itemId: string,
@@ -1601,15 +1669,18 @@ export function addToSyncQueue(
   options: {
     patch?: Record<string, any>;
     baseVersion?: number;
+    baseValues?: Record<string, any>;
     operation?: 'CREATE' | 'UPDATE' | 'DELETE';
   } = {},
 ) {
   if (!isCurrentDataGenerationActive()) return;
   const queue = getSyncQueue();
+  const ownerId = currentQueueOwner();
   // Uma operação que já saiu pela rede é imutável: seu UUID pode ter sido
-  // gravado no servidor mesmo se a resposta ainda não chegou. Uma nova edição
-  // durante esse intervalo recebe outro UUID e nunca é confundida com retry.
-  const existingIndex = queue.findIndex(q => q.type === type && q.itemId === itemId && !q.inFlight);
+  // gravado no servidor mesmo se a resposta se perdeu. Acrescentar uma edição a
+  // ela faria o servidor responder "já recebi" e a edição nova desapareceria.
+  const existingIndex = queue.findIndex(q => q.type === type && q.itemId === itemId
+    && !q.inFlight && !q.attempted && !q.conflict && (q.ownerId || '') === ownerId);
   const incomingPatch = options.patch || data || {};
   const incomingOperation = options.operation || (data?.deleted ? 'DELETE' : 'UPDATE');
   if (existingIndex >= 0) {
@@ -1618,8 +1689,14 @@ export function addToSyncQueue(
     const existing = queue[existingIndex];
     queue[existingIndex] = {
       ...existing,
+      // Uma edição de verdade merece nova tentativa; tempo de uso, não.
+      refusedAt: isTechnicalOperation({ type, patch: incomingPatch }) ? existing.refusedAt : undefined,
       data,
       patch: mergeQueuePatches(existing.patch || existing.data || {}, incomingPatch),
+      // O valor original mais antigo continua sendo a referência.
+      baseValues: options.baseValues || existing.baseValues
+        ? { ...(options.baseValues || {}), ...(existing.baseValues || {}) }
+        : undefined,
       baseVersion: Number(existing.baseVersion ?? options.baseVersion ?? 0),
       operation: existing.operation === 'CREATE' ? 'CREATE' : incomingOperation,
       timestamp: new Date().toISOString(),
@@ -1636,9 +1713,11 @@ export function addToSyncQueue(
     itemId,
     data,
     patch: incomingPatch,
+    baseValues: options.baseValues,
     baseVersion: Number(options.baseVersion ?? 0),
     operation: incomingOperation,
     retryCount: 0,
+    ownerId: ownerId || undefined,
     timestamp: new Date().toISOString(),
     generation: DATA_GENERATION,
     clientVersion: APP_VERSION,
@@ -1654,28 +1733,151 @@ export function clearSyncQueue() {
 export function markSyncQueueInFlight(items: SyncQueueItem[], inFlight: boolean) {
   if (!isCurrentDataGenerationActive() || items.length === 0) return;
   const ids = new Set(items.map(item => item.id));
-  const queue = getSyncQueue().map(item => ids.has(item.id) ? { ...item, inFlight } : item);
+  const queue = getSyncQueue().map(item => ids.has(item.id)
+    ? { ...item, inFlight, attempted: item.attempted || inFlight }
+    : item);
   localStorage.setItem('pm_sync_queue', JSON.stringify(queue));
 }
 
 
-/**
- * Atualiza a versão-base de operações que colidiram com uma edição feita em
- * outro aparelho. O patch local permanece intacto e será reenviado sobre a
- * versão canônica mais recente após o pull. Nenhuma operação é descartada.
- */
-export function rebaseSyncQueue(conflicts: Array<{ operation_id?: string; current_version?: number }>) {
-  if (!isCurrentDataGenerationActive() || !Array.isArray(conflicts) || conflicts.length === 0) return;
-  const versions = new Map(
-    conflicts
-      .filter(c => c?.operation_id && Number.isFinite(Number(c.current_version)))
-      .map(c => [String(c.operation_id), Math.max(0, Number(c.current_version || 0))]),
-  );
-  if (versions.size === 0) return;
-  const queue = getSyncQueue().map(item => versions.has(item.id)
-    ? { ...item, baseVersion: versions.get(item.id)!, inFlight: false, retryCount: Number(item.retryCount || 0) + 1 }
+/** O servidor respondeu e NÃO aplicou: a operação pode voltar a receber edições. */
+export function markSyncQueueRejected(errors: Array<{ operation_id?: string; code?: string }>) {
+  if (!isCurrentDataGenerationActive() || !errors.length) return;
+  const codes = new Map(errors.map(e => [String(e?.operation_id || ''), String(e?.code || 'RECUSADA')]));
+  const queue = getSyncQueue().map(item => codes.has(item.id)
+    ? { ...item, inFlight: false, attempted: false, lastError: codes.get(item.id), retryCount: Number(item.retryCount || 0) + 1,
+        refusedAt: codes.get(item.id) === 'FORBIDDEN' ? new Date().toISOString() : undefined }
     : item);
   localStorage.setItem('pm_sync_queue', JSON.stringify(queue));
+}
+
+const COUNTER_FIELDS = new Set(['interactionCount', 'loginCount', 'timeOnlineSeconds']);
+const SET_FIELDS = new Set(['sentIds', 'recipientIds']);
+const ATTENDANCE_SET_FIELDS = new Set(['presentIdsAdd', 'presentIdsRemove']);
+
+/** Comparação de negócio: ignora ordem de chaves, null/ausente e 0/1 versus booleano. */
+export function sameBusinessValue(a: any, b: any): boolean {
+  const canon = (v: any): any => {
+    if (v === undefined || v === null || v === '') return null;
+    if (typeof v === 'boolean') return Number(v);
+    if (Array.isArray(v)) return v.map(canon);
+    if (typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])]).filter(([, x]) => x !== null));
+    return v;
+  };
+  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+}
+
+const ENTITY_KEYS: Record<string, 'id' | 'month'> = {
+  people: 'id', departments: 'id', attendances: 'id', goals: 'month', pastoralLogs: 'id',
+  weeklyMissions: 'id', specialMissions: 'id', messageHistory: 'id', events: 'id', activityLogs: 'id',
+};
+
+/** Marcações de presença e auditoria são aditivas: basta atualizar a versão-base. */
+export function needsServerRow(item: SyncQueueItem): boolean {
+  if (item.type === 'activityLogs') return false;
+  return !(item.type === 'attendances' && Object.keys(item.patch || {}).every(k => ATTENDANCE_SET_FIELDS.has(k)));
+}
+
+/**
+ * Decide o que fazer com operações recusadas por versão, comparando três
+ * valores: o que o usuário via, o que ele escreveu e o que está no banco.
+ * Campos que ninguém mais tocou seguem; o mesmo campo alterado nos dois lados
+ * fica retido e visível. `canonical` precisa ser o estado do servidor, SEM as
+ * pendências reaplicadas.
+ */
+export function resolveSyncConflicts(
+  conflicts: Array<{ operation_id?: string; current_version?: number }>,
+  canonical: AppDatabase,
+): { rebased: number; held: number } {
+  const result = { rebased: 0, held: 0 };
+  if (!isCurrentDataGenerationActive() || !conflicts?.length) return result;
+  const versions = new Map(conflicts.map(c => [String(c?.operation_id || ''), Math.max(0, Number(c?.current_version || 0))]));
+  const queue = getSyncQueue().map(item => {
+    if (!versions.has(item.id) || item.conflict) return item;
+    if (!needsServerRow(item)) {
+      result.rebased++;
+      return { ...item, baseVersion: versions.get(item.id)! };
+    }
+    const pk = ENTITY_KEYS[item.type] || 'id';
+    const rows = ((canonical as any)[item.type] || []) as any[];
+    const server = rows.find(row => String(row?.[pk]) === item.itemId);
+
+    if (!server) {
+      // Missão semanal nasce localmente e só sobe quando alguém a usa: precisa ir inteira.
+      if (item.type === 'weeklyMissions') {
+        const { version: _v, updatedAt: _u, updatedBy: _b, ...full } = item.data || {};
+        result.rebased++;
+        return { ...item, patch: { ...full, ...item.patch }, operation: 'CREATE' as const, baseVersion: 0 };
+      }
+      // O banco não devolve este registro a esta conta. Enviar um pedaço dele criaria um cadastro incompleto.
+      result.held++;
+      return { ...item, conflict: { serverVersion: 0, fields: {} } };
+    }
+
+    const patch: Record<string, any> = { ...item.patch };
+    const fields: Record<string, { local: any; server: any }> = {};
+    if (item.operation !== 'DELETE') {
+      for (const [field, local] of Object.entries(item.patch || {})) {
+        if (item.type === 'attendances' && ATTENDANCE_SET_FIELDS.has(field)) continue;
+        const known = !!item.baseValues && field in item.baseValues;
+        const base = item.baseValues?.[field];
+        const remote = server[field];
+        if (COUNTER_FIELDS.has(field)) {
+          if (known) patch[field] = Number(remote || 0) + Math.max(0, Number(local || 0) - Number(base || 0));
+          continue;
+        }
+        if (field === 'lastActive') {
+          if (String(remote || '') > String(local || '')) patch[field] = remote;
+          continue;
+        }
+        if (sameBusinessValue(remote, local)) continue;
+        // Campo que o servidor nunca devolve (ex.: senha): não há como comparar.
+        if (!(field in server)) continue;
+        if (known && sameBusinessValue(remote, base)) continue;
+        if (known && SET_FIELDS.has(field) && Array.isArray(local)) {
+          const removed = new Set((base || []).filter((id: string) => !local.includes(id)));
+          patch[field] = [...new Set([...(remote || []), ...local.filter((id: string) => !(base || []).includes(id))])]
+            .filter(id => !removed.has(id));
+          continue;
+        }
+        fields[field] = { local, server: remote };
+      }
+    }
+    const serverVersion = Number(server.version || 0);
+    if (Object.keys(fields).length > 0) {
+      result.held++;
+      return { ...item, conflict: { serverVersion, fields } };
+    }
+    result.rebased++;
+    // Os contadores já foram somados ao valor atual; essa passa a ser a nova base.
+    const baseValues = item.baseValues
+      ? Object.fromEntries(Object.keys(item.baseValues).map(k => [k, server[k]]))
+      : undefined;
+    return { ...item, patch, baseValues, baseVersion: serverVersion };
+  });
+  localStorage.setItem('pm_sync_queue', JSON.stringify(queue));
+  return result;
+}
+
+/** Escolha explícita do usuário para uma alteração retida em conflito. */
+export function settleSyncConflict(operationId: string, choice: 'local' | 'servidor') {
+  if (!isCurrentDataGenerationActive()) return;
+  const queue = getSyncQueue().flatMap(item => {
+    if (item.id !== operationId || !item.conflict) return [item];
+    const { conflict, ...rest } = item;
+    const conflicting = Object.keys(conflict.fields);
+    if (choice === 'local') {
+      // Registro inexistente para esta conta: não há versão segura sobre a qual gravar.
+      if (conflicting.length === 0) return [item];
+      const server = Object.fromEntries(conflicting.map(k => [k, conflict.fields[k].server]));
+      return [{ ...rest, baseVersion: conflict.serverVersion, baseValues: { ...rest.baseValues, ...server } }];
+    }
+    const patch = Object.fromEntries(Object.entries(rest.patch || {}).filter(([k]) => conflicting.length > 0 && !conflicting.includes(k)));
+    if (Object.keys(patch).length === 0) return [];
+    return [{ ...rest, patch, data: { ...rest.data, ...Object.fromEntries(conflicting.map(k => [k, conflict.fields[k].server])) }, baseVersion: conflict.serverVersion }];
+  });
+  if (queue.length === 0) localStorage.removeItem('pm_sync_queue');
+  else localStorage.setItem('pm_sync_queue', JSON.stringify(queue));
 }
 
 /**
@@ -1693,5 +1895,3 @@ export function acknowledgeSyncQueue(sentItems: SyncQueueItem[]) {
     localStorage.setItem('pm_sync_queue', JSON.stringify(remaining));
   }
 }
-
-

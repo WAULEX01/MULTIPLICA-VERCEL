@@ -1,6 +1,8 @@
 // src/views/PeopleListView.tsx
 import { getLocalDateISO } from '../utils/localDate';
-import { useState, useEffect, useMemo } from 'react';
+import { useContext, useState, useEffect, useMemo } from 'react';
+import { SyncContext } from '../portal/SyncPanel';
+import { resolveIndicator, type IndicatorSource } from '../services/attendanceIndicators';
 import type { AppDatabase, Person, UserSession } from '../services/db';
 import { calculateConsecutiveAbsences, hasUsableAttendance, personInDepartment, personHasRole, generateUUID, canUserSelectDepartment, getUserAllowedDepartments, getDepartmentTheme, getVisibleDepartments, compareByName, hashPassword } from '../services/db';
 import { Search, UserPlus, Phone, User, Trash2, Edit3, FileSpreadsheet, AlertTriangle, Network, ChevronDown, ChevronUp, MessageCircle } from 'lucide-react';
@@ -423,18 +425,23 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
   // Calcula o indicador de faltas somente para os cartões visíveis.
   // A busca/filtros continuam considerando todo o cadastro; carregar mais
   // expande o cálculo junto com os cartões, sem custo para membros ocultos.
+  const sync = useContext(SyncContext);
   const absencesMap = useMemo(() => {
-    const map = new Map<string, number | null>();
+    const map = new Map<string, { weeks: number | null; source: IndicatorSource }>();
     const today = getLocalDateISO();
     for (const p of visiblePeople) {
       if (p.deleted) continue;
       const start = p.startDate || '2026-01-01';
-      map.set(p.id, hasUsableAttendance(p.department, start, db.attendances, today)
-        ? calculateConsecutiveAbsences(p.id, p.department, start, db.attendances)
-        : null);
+      map.set(p.id, resolveIndicator({
+        personId: p.id, department: p.department, today, scopeKey: sync.scopeKey, online: sync.isOnline,
+        replicaReady: sync.replicaReady, now: Date.now(),
+        local: () => hasUsableAttendance(p.department, start, db.attendances, today)
+          ? calculateConsecutiveAbsences(p.id, p.department, start, db.attendances)
+          : null,
+      }));
     }
     return map;
-  }, [visiblePeople, db.attendances]);
+  }, [visiblePeople, db.attendances, sync.scopeKey, sync.isOnline, sync.replicaReady, sync.status.label]);
 
   const handleChangeStatus = (id: string, newStatus: 'Ativo' | 'Visitante' | 'Arquivado') => {
     const updated = db.people.map(p =>
@@ -996,7 +1003,12 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
         {visiblePeople.map(p => {
           const isExpanded = expandedPersonId === p.id;
           const cleanPhone = p.phone ? p.phone.replace(/\D/g, '') : '';
-          const absences = absencesMap.get(p.id);
+          const indicator = absencesMap.get(p.id);
+          const absences = indicator?.weeks;
+          const indicatorNote = {
+            oficial: '', desatualizado: ' · último valor oficial', pendente: ' · alteração pendente',
+            local: ' · cálculo deste aparelho', aguardando: ' · aguardando o banco',
+          }[indicator?.source || 'local'];
             
           let badgeColor = '#10b981';
           let badgeBg = 'rgba(16, 185, 129, 0.08)';
@@ -1018,6 +1030,7 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
             badgeBg = 'rgba(239, 68, 68, 0.08)';
             badgeText = `Crítico (${absences} Faltas)`;
           }
+          badgeText += indicatorNote;
 
           return (
             <div 
@@ -2619,4 +2632,3 @@ export const PeopleListView: React.FC<PeopleListViewProps> = ({ db, session, onU
     </div>
   );
 };
-

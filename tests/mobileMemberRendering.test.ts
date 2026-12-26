@@ -14,9 +14,9 @@ describe('mobile member navigation work', () => {
 
   it('calculates absence indicators only for visible member cards', () => {
     expect(source).toContain('for (const p of visiblePeople)');
-    expect(source).toContain('[visiblePeople, db.attendances]');
+    expect(source).toContain('[visiblePeople, db.attendances, sync.');
     expect(source).not.toContain('for (const p of db.people) {\n      if (p.deleted) continue;\n      map.set(p.id, calculateConsecutiveAbsences');
-    expect(source).toContain('const absences = absencesMap.get(p.id);');
+    expect(source).toContain('const indicator = absencesMap.get(p.id);');
     expect(source).toContain('Sem dados suficientes');
   });
 
@@ -25,4 +25,3 @@ describe('mobile member navigation work', () => {
     expect(source).toContain('visiblePeople.length < filteredPeople.length');
   });
 });
-

@@ -5,10 +5,13 @@ import { syncStatus } from './utils/syncStatus';
 console.log("CACHE_BUSTER_V21_V78_SYNC_CONSISTENCY");
 import { getLocalDateISO } from './utils/localDate';
 import { lazy, Suspense, useState, useEffect, useRef, useMemo } from 'react';
-import { initializeDBAsync, saveDB, getWeekKey, createWeeklyMissionIfMissing, isYouthOrTeenDepartment, personInDepartment, generateUUID, getUserAllowedDepartments, canUserSelectDepartment, getDepartmentTheme, getVisibleDepartments, hashPassword, getSyncQueue, acknowledgeSyncQueue, markSyncQueueInFlight, rebaseSyncQueue } from './services/db';
-import { apiGetData, apiGetVersionInfo, apiPullChanges, apiPushPatches, apiLogout, apiSubscribeToChanges, apiSwitchDepartment } from './services/api';
+import { initializeDBAsync, saveDB, getWeekKey, createWeeklyMissionIfMissing, isYouthOrTeenDepartment, personInDepartment, generateUUID, getUserAllowedDepartments, canUserSelectDepartment, getDepartmentTheme, getVisibleDepartments, hashPassword, getSyncQueue, getOwnSyncQueue, getPendingSyncQueue, getSendableQueue, acknowledgeSyncQueue, markSyncQueueInFlight, markSyncQueueRejected, needsServerRow, resolveSyncConflicts, settleSyncConflict } from './services/db';
+import { apiGetData, apiGetVersionInfo, apiPullChanges, apiPushPatches, apiGetAttendanceIndicators, apiLogout, apiSubscribeToChanges, apiSwitchDepartment } from './services/api';
 import { persistPreUpdateCheckpoint } from './services/versionSync';
-import { enqueueDatabaseChanges } from './services/syncEngine';
+import { enqueueDatabaseChanges, rebaseEdit, BATCH_BLOCKED } from './services/syncEngine';
+import { compareReplicas, fullSnapshotReason, getReplicaMeta, replicaScopeKey, setReplicaMeta } from './services/replicaMeta';
+import { keepOrphans } from './services/localPersistence';
+import { INDICATOR_REFRESH_MS, getOfficialIndicators, parseIndicatorPayload, restoreOfficialIndicators, setAttendancePending, storeOfficialIndicators } from './services/attendanceIndicators';
 import { applyServerDelta, normalizeServerEntity, applyPendingSyncOverlay } from './services/serverDelta';
 import {
   APP_VERSION,
@@ -153,6 +156,17 @@ const cloudPayloadToDatabase = (cloudData: any): AppDatabase => ({
   events: (cloudData.events || []).map((row: any) => normalizeServerEntity('events', row)),
 });
 
+/** Lido do armazenamento porque é a mesma fonte do token usado nas chamadas ao servidor. */
+const currentScopeKey = (): string => {
+  try { return replicaScopeKey(JSON.parse(localStorage.getItem('multiplica_plus_session') || 'null')); } catch { return ''; }
+};
+
+/** Troca de conta/departamento: nunca reaproveitar a cópia de outro acesso na tela. */
+const emptyReplicaFor = (db: AppDatabase, personId?: string): AppDatabase => ({
+  people: (db.people || []).filter(p => p.id === personId), departments: [], attendances: [], goals: [], pastoralLogs: [],
+  activityLogs: [], weeklyMissions: [], specialMissions: [], messageHistory: [], events: [],
+});
+
 // ===== Helpers de auditoria — log automático de interações =====
 // Campos de sincronização/rastreamento ignorados no diff (não representam ação real do usuário)
 const AUDIT_VOLATILE_FIELDS = ['version', 'updatedAt', 'updatedBy', 'interactionCount', 'loginCount', 'timeOnlineSeconds', 'timeOnline', 'lastActive'];
@@ -270,6 +284,8 @@ export default function App() {
   const lastPushTimeRef = useRef<number>(Date.now());
   const runPendingPushRef = useRef<() => Promise<void>>(async () => {});
   const pushRetryCountRef = useRef<Map<string, number>>(new Map());
+  const fullRequestedRef = useRef(false);
+  const indicatorsRetryAtRef = useRef(0);
   const activityFlushInProgressRef = useRef(false);
   const ACTIVITY_HEARTBEAT_KEY = 'pm_activity_heartbeat_v1';
 
@@ -281,6 +297,8 @@ export default function App() {
       return;
     }
     const oldDB = dbRef.current;
+    // `db` é o estado que a tela exibia quando montou esta edição.
+    newDB = rebaseEdit(db, newDB, oldDB);
     
     let dbToSave = newDB;
     // Auto increment interactionCount for logged in leader/multiplier
@@ -357,6 +375,7 @@ export default function App() {
     // Atualizamos o React e a referência síncrona agora, para o modal/lista responder
     // no mesmo clique. As tarefas pesadas (JSON.stringify do banco inteiro + diff da
     // Outbox) ficam para o próximo macrotask, permitindo o navegador pintar primeiro.
+    if (!skipPush && dbToSave.attendances !== oldDB?.attendances) setAttendancePending(true);
     setDb(dbToSave);
     dbRef.current = dbToSave;
 
@@ -368,14 +387,36 @@ export default function App() {
         const shouldQueue = !skipPush;
         const queuedCount = shouldQueue ? enqueueDatabaseChanges(oldDB, dbToSave) : 0;
 
+        if (queuedCount === BATCH_BLOCKED) {
+          // Nada foi para a fila. Manter a tela alterada criaria um aparelho
+          // diferente dos outros, sem pendência visível.
+          if (dbRef.current === dbToSave && oldDB) {
+            setDb(oldDB);
+            dbRef.current = oldDB;
+          } else {
+            fullRequestedRef.current = true;
+          }
+          setAttendancePending(getOwnSyncQueue().some(q => q.type === 'attendances'));
+          alert('Alteração NÃO salva: ela mudaria muitos cadastros de uma vez e a trava de segurança a bloqueou. Nada foi enviado ao banco.');
+          return;
+        }
+
+        // Um pull pode ter terminado entre o clique e este ponto. Grava sempre o
+        // estado mais novo, com a edição reaplicada, para não persistir dados
+        // antigos junto com uma revisão nova.
+        if (dbRef.current !== dbToSave && queuedCount > 0 && dbRef.current) {
+          const latest = applyPendingSyncOverlay(dbRef.current);
+          setDb(latest);
+          dbRef.current = latest;
+        }
+
         // A Outbox entra primeiro (síncrona e pequena). O snapshot grande vai
         // para IndexedDB em seguida. Se o app fechar durante a gravação, a
         // operação de negócio já está preservada para replay no próximo acesso.
-        await saveDB(dbToSave);
+        await saveDB(dbRef.current || dbToSave);
 
         if (queuedCount > 0) {
-          localStorage.setItem('pm_pending_sync', 'true');
-          setHasPendingSync(true);
+          refreshPendingFlag();
 
           void runPendingPushRef.current().then(() => {
             lastPushTimeRef.current = Date.now();
@@ -514,6 +555,12 @@ export default function App() {
     let cancelled = false;
     void initializeDBAsync().then(initialDb => {
       if (cancelled) return;
+      // O cursor vem do mesmo envelope dos dados, nunca de uma chave separada.
+      const restoredRevision = getReplicaMeta()?.revision || 0;
+      serverRevisionRef.current = restoredRevision;
+      setServerRevision(restoredRevision);
+      restoreOfficialIndicators(currentScopeKey());
+      setAttendancePending(getOwnSyncQueue().some(q => q.type === 'attendances'));
       dbRef.current = initialDb;
       setDb(initialDb);
     }).catch(error => {
@@ -533,6 +580,85 @@ export default function App() {
   // Reenvia SOMENTE as operações realmente registradas na fila offline. O fluxo
   // antigo fazia merge do banco local inteiro e podia ressuscitar cadastros que
   // existiam apenas no cache de um aparelho. Desde a v6.9.5 o Supabase é o master.
+  /** Substitui a cópia local pela oficial, preservando a fila e o que só existia aqui. */
+  const adoptFullSnapshot = async (cloudData: any, reason: string): Promise<{ database: AppDatabase; revision: number }> => {
+    const revision = Number(cloudData?.server_revision || 0);
+    const local = dbRef.current;
+    const meta = getReplicaMeta();
+    const scopeKey = currentScopeKey();
+    // Cópias antigas não registravam o acesso; não dá para afirmar que era o mesmo.
+    const sameScope = !!meta && meta.scopeKey === scopeKey;
+    if (!Array.isArray(cloudData?.people) || !Array.isArray(cloudData?.attendances) || !(revision > 0)) {
+      throw new Error('Snapshot incompleto recebido do Supabase');
+    }
+    if (cloudData.dataGeneration && cloudData.dataGeneration !== DATA_GENERATION) throw new Error('Geração de dados divergente');
+    if (cloudData.people.length === 0 && (local?.people?.length || 0) > 1) {
+      throw new Error('Snapshot sem pessoas: cópia local mantida');
+    }
+    const official = cloudPayloadToDatabase(cloudData);
+    const { report, orphans } = compareReplicas(local, official, {
+      reason, sameScope: sameScope || !meta, previousRevision: meta?.revision || Number(localStorage.getItem('pm_server_revision') || 0),
+      serverRevision: revision, pending: getSyncQueue(),
+    });
+    const kept = await keepOrphans(scopeKey, orphans);
+    if (currentScopeKey() !== scopeKey) throw new Error('SCOPE_CHANGED');
+    if (!kept) {
+      // Sem onde guardar à parte: mantém na cópia em vez de perder.
+      for (const { type, row } of orphans) (official as any)[type] = [...((official as any)[type] || []), row];
+    }
+    try { localStorage.setItem('pm_reconcile_report', JSON.stringify({ ...report, orphansKept: kept })); } catch {}
+    setReplicaMeta({ revision, scopeKey, fullSnapshotAt: new Date().toISOString() });
+    fullRequestedRef.current = false;
+    return { database: applyPendingSyncOverlay(official), revision };
+  };
+
+  const fullReasonNow = () => fullSnapshotReason({
+    meta: getReplicaMeta(), scopeKey: currentScopeKey(), peopleCount: dbRef.current?.people?.length || 0,
+    now: Date.now(), requested: fullRequestedRef.current,
+  });
+
+  const advanceReplicaRevision = (revision: number) => {
+    const meta = getReplicaMeta();
+    if (meta) setReplicaMeta({ ...meta, revision });
+  };
+
+  /** Indicador oficial; falha aqui nunca interrompe a sincronização dos dados. */
+  const refreshIndicators = async (force: boolean) => {
+    const scopeKey = currentScopeKey();
+    const known = getOfficialIndicators();
+    const due = force || !known || known.scopeKey !== scopeKey || known.asOf !== getLocalDateISO()
+      || Date.now() - Date.parse(known.receivedAt) >= INDICATOR_REFRESH_MS;
+    if (due && Date.now() >= indicatorsRetryAtRef.current) {
+      try {
+        const payload = await apiGetAttendanceIndicators();
+        if (currentScopeKey() !== scopeKey) return;
+        const parsed = parseIndicatorPayload(payload, scopeKey);
+        if (parsed) storeOfficialIndicators(parsed);
+        else {
+          // Função ausente ou perfil não habilitado: não insiste a cada ciclo.
+          indicatorsRetryAtRef.current = Date.now() + 60 * 60 * 1000;
+          storeOfficialIndicators(null);
+        }
+      } catch (error) {
+        console.warn('[Indicadores] Banco não respondeu; último valor segue identificado como desatualizado:', error);
+      }
+    } else if (!force) return;
+    setAttendancePending(getOwnSyncQueue().some(q => q.type === 'attendances'));
+    // Nova referência invalida os cálculos memorizados das telas; conteúdo idêntico, nada vai à fila.
+    if (dbRef.current) {
+      const refreshed = { ...dbRef.current, attendances: [...dbRef.current.attendances] };
+      dbRef.current = refreshed;
+      setDb(refreshed);
+    }
+  };
+
+  const refreshPendingFlag = () => {
+    const pending = getPendingSyncQueue().length > 0;
+    if (pending) localStorage.setItem('pm_pending_sync', 'true');
+    else localStorage.removeItem('pm_pending_sync');
+    setHasPendingSync(pending);
+  };
+
   const runPendingPush = async () => {
     if (!navigator.onLine) return;
     if (!isCurrentDataGenerationActive()) return;
@@ -540,12 +666,10 @@ export default function App() {
     const currentDb = dbRef.current;
     if (!currentDb) return;
 
-    const retryQueue = getSyncQueue();
+    const retryQueue = getSendableQueue();
     if (retryQueue.length === 0) {
-      // Compatibilidade com versões antigas que deixavam apenas a flag, sem os
-      // registros necessários para um reenvio seguro.
-      localStorage.removeItem('pm_pending_sync');
-      setHasPendingSync(false);
+      // Pode restar algo retido em conflito: continua visível como pendente.
+      refreshPendingFlag();
       return;
     }
 
@@ -566,10 +690,7 @@ export default function App() {
       const versionConflicts = Array.isArray(response?.errors)
         ? response.errors.filter((err: any) => err?.code === 'BASE_VERSION_CONFLICT')
         : [];
-      if (versionConflicts.length > 0) {
-        rebaseSyncQueue(versionConflicts);
-        console.warn(`[Outbox] ${versionConflicts.length} conflito(s) rebaseado(s) para a versão atual do Supabase`);
-      }
+      if (Array.isArray(response?.errors)) markSyncQueueRejected(response.errors);
       const acknowledgedIds = new Set(response?.acknowledged_operation_ids || []);
       const acknowledgedItems = retryQueue.filter(item => acknowledgedIds.has(item.id));
       const unacknowledgedItems = retryQueue.filter(item => !acknowledgedIds.has(item.id));
@@ -602,18 +723,37 @@ export default function App() {
       // de outro aparelho.
       // ═══════════════════════════════════════════════════════════════════
       try {
-        const delta = await apiPullChanges(revisionBeforePush);
+        const scopeAtPull = currentScopeKey();
+        const fullReason = fullReasonNow();
+        const delta = fullReason ? { reset_required: true } : await apiPullChanges(revisionBeforePush);
+        // Só compara conflito com a linha que o servidor realmente enviou. A
+        // cópia local já contém a edição pendente e pareceria igual a ela.
+        let conflictRows: AppDatabase | null = fullReason ? null : cloudPayloadToDatabase(delta.changes || {});
+        if (!delta.reset_required && versionConflicts.some((conflict: any) => {
+          const item = retryQueue.find(q => q.id === conflict.operation_id);
+          if (!item || !needsServerRow(item)) return false;
+          const row = (conflictRows as any)?.[item.type]?.find((r: any) => String(r.id ?? r.month) === item.itemId);
+          return !row || Number(row.version || 0) < Number(conflict.current_version || 0);
+        })) delta.reset_required = true;
         const changedEntities = delta.changes ? Object.keys(delta.changes).filter(k => delta.changes[k]?.length > 0) : [];
         console.log(`[Sync] ⬇ PULL: rev ${delta.server_revision || '?'} | ${delta.reset_required ? 'RESET' : 'delta'} | mudanças: ${changedEntities.length > 0 ? changedEntities.join(', ') : 'nenhuma'}`);
         let canonicalDb: AppDatabase;
         let confirmedRevision: number;
         if (delta.reset_required) {
           const cloudData = await apiGetData();
-          canonicalDb = applyPendingSyncOverlay(cloudPayloadToDatabase(cloudData));
-          confirmedRevision = Number(cloudData.server_revision || 0);
+          if (currentScopeKey() !== scopeAtPull) throw new Error('SCOPE_CHANGED');
+          conflictRows = cloudPayloadToDatabase(cloudData);
+          resolveSyncConflicts(versionConflicts, conflictRows);
+          const adopted = await adoptFullSnapshot(cloudData, fullReason || (versionConflicts.length ? 'conflito' : 'pedido-do-servidor'));
+          canonicalDb = adopted.database;
+          confirmedRevision = adopted.revision;
         } else {
+          if (currentScopeKey() !== scopeAtPull) throw new Error('SCOPE_CHANGED');
+          resolveSyncConflicts(versionConflicts, conflictRows!);
           canonicalDb = applyPendingSyncOverlay(applyServerDelta(dbRef.current || currentDb, delta.changes || {}, delta.activity_log_count));
-          confirmedRevision = Number(delta.server_revision || response.server_revision || revisionBeforePush);
+          // Nunca usar a revisão da resposta do push: ela não prova que o delta chegou.
+          confirmedRevision = Number(delta.server_revision || revisionBeforePush);
+          advanceReplicaRevision(confirmedRevision);
         }
         setServerRevision(confirmedRevision);
         serverRevisionRef.current = confirmedRevision;
@@ -628,6 +768,7 @@ export default function App() {
         setSyncConnectionError(false);
         try { localStorage.setItem('pm_last_synced_at', syncedAt); } catch {}
         console.log('[Outbox] Pós-push pull aplicado — estado local sincronizado com Supabase');
+        void refreshIndicators(delta.reset_required || !!delta.changes?.attendances?.length || !!delta.changes?.people?.length);
       } catch (pullErr) {
         setSyncConnectionError(true);
         console.warn('[Outbox] Pull pós-push falhou (push já confirmado):', pullErr);
@@ -662,15 +803,14 @@ export default function App() {
         });
         
         // Reagendar próximo push se ainda houver itens
-        const remainingQueue = getSyncQueue();
+        const remainingQueue = getSendableQueue();
         if (remainingQueue.length > 0) {
-          localStorage.setItem('pm_pending_sync', 'true');
-          setHasPendingSync(true);
+          refreshPendingFlag();
           
           // Agendar próximo retry em 2-5s
-          const minRetryDelay = 2000;
-          const maxRetryDelay = 5000;
-          const nextRetry = minRetryDelay + Math.random() * (maxRetryDelay - minRetryDelay);
+          // Recusa repetida espaça as tentativas até 1 min, em vez de insistir a cada 2-5s.
+          const attempts = Math.max(0, ...remainingQueue.map(q => Number(q.retryCount || 0)));
+          const nextRetry = Math.min(60000, 2000 * Math.pow(2, Math.min(5, attempts))) + Math.random() * 3000;
           
           setTimeout(() => {
             if (navigator.onLine && pushInProgressRef.current === false) {
@@ -680,46 +820,17 @@ export default function App() {
           
           console.log(`[Outbox] ${unacknowledgedItems.length} itens não confirmados, reagendando retry em ${Math.round(nextRetry/1000)}s`);
         }
-      } else {
-        localStorage.removeItem('pm_pending_sync');
-        setHasPendingSync(false);
+      } else if (getSendableQueue().length > 0) {
+        // Edição feita durante o envio, ou próxima operação do mesmo registro.
+        setTimeout(() => { void runPendingPushRef.current(); }, 300);
       }
+      refreshPendingFlag();
     } catch (e: any) {
       markSyncQueueInFlight(retryQueue, false);
       
-      // Tratar erro de conflito de versão
-      if (e?.message?.includes('base_version') || e?.message?.includes('conflito') || e?.message?.includes('versão')) {
-        console.error('[Outbox] Conflito de versão detectado:', e);
-        // Marcar todos os itens como não in-flight para retry
-        const currentQueue = getSyncQueue();
-        const updatedQueue = currentQueue.map(item => ({ ...item, inFlight: false }));
-        localStorage.setItem('pm_sync_queue', JSON.stringify(updatedQueue));
-        
-        // Forçar reconciliação com snapshot completo
-        if (navigator.onLine) {
-          setTimeout(() => {
-            if (dbRef.current && isCurrentDataGenerationActive()) {
-              apiGetData().then(cloudData => {
-                const canonicalDb = applyPendingSyncOverlay(cloudPayloadToDatabase(cloudData));
-                const confirmedRevision = Number(cloudData.server_revision || 0);
-                setDb(canonicalDb);
-                dbRef.current = canonicalDb;
-                saveDB(canonicalDb);
-                setServerRevision(confirmedRevision);
-                serverRevisionRef.current = confirmedRevision;
-                localStorage.setItem('pm_server_revision', String(confirmedRevision));
-                setHasInitialServerSnapshot(true);
-                initialSnapshotLoadedRef.current = true;
-                console.log('[Outbox] Conflito resolvido com snapshot completo');
-              }).catch(err => {
-                console.error('[Outbox] Falha ao resolver conflito:', err);
-              });
-            }
-          }, 1000);
-        }
-      } else {
-        console.warn('[Outbox] Falha ao sincronizar pendências:', e);
-      }
+      // Conflitos chegam por operação em response.errors. Aqui é falha do envio
+      // inteiro: a fila fica intacta e o retry usa os mesmos identificadores.
+      console.warn('[Outbox] Falha ao sincronizar pendências:', e);
 
       // O operation_id é idempotente e deve permanecer estável em falhas/timeout.
       // Regenerá-lo poderia reaplicar uma operação que o servidor já confirmou
@@ -728,7 +839,7 @@ export default function App() {
       // ═══ FASE 1 — RETRY SEM FILA OFFLINE ═══
       // Itens já estão na fila (enqueueDatabaseChanges). Basta agendar retry.
       // Não setamos pm_pending_sync — a fila (getSyncQueue) já é a verdade.
-      setHasPendingSync(getSyncQueue().length > 0);
+      refreshPendingFlag();
       
       // Agendar retry automático em caso de erro de rede
       if (navigator.onLine) {
@@ -793,7 +904,7 @@ export default function App() {
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
   const [hasPendingSync, setHasPendingSync] = useState<boolean>(() => {
     // Reflete pendências persistidas (ex: edições offline de sessão anterior)
-    try { return localStorage.getItem('pm_pending_sync') === 'true' || getSyncQueue().length > 0; } catch { return false; }
+    try { return getPendingSyncQueue().length > 0; } catch { return false; }
   });
   const [forcePasswordChange, setForcePasswordChange] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
@@ -944,6 +1055,7 @@ export default function App() {
           }
           setVersionNotice({ kind: 'syncing', text: 'Validando e aplicando o banco oficial do Supabase…' });
           const canonicalDb = applyPendingSyncOverlay(cloudPayloadToDatabase(confirmedCloud));
+          setReplicaMeta({ revision: Number(confirmedCloud.server_revision || 0), scopeKey: currentScopeKey(), fullSnapshotAt: new Date().toISOString() });
           saveDB(canonicalDb);
           activateCurrentDataGeneration(Number(confirmedCloud.server_revision || 0));
           // Aparelho novo já recebeu o snapshot oficial: marca a limpeza como feita
@@ -1130,34 +1242,39 @@ export default function App() {
       // Supabase/PostgreSQL é a fonte única da verdade.
       // Se há itens na fila (edições feitas online que falharam o push),
       // envia primeiro. O pull abaixo traz o estado canônico do Supabase.
-      if (getSyncQueue().length > 0) {
-        await runPendingPush();
+      if (getSendableQueue().length > 0) {
+        await runPendingPushRef.current();
       }
 
       loadInProgressRef.current = true;
+      const scopeAtStart = currentScopeKey();
+      const revisionAtStart = serverRevisionRef.current;
+      // Resposta pedida antes de trocar de conta/departamento, ou superada por
+      // outra mais nova, não pode ser aplicada.
+      const outdated = (revision: number) => {
+        if (currentScopeKey() !== scopeAtStart) { pendingLoadRef.current = true; return true; }
+        return serverRevisionRef.current !== revisionAtStart && revision < serverRevisionRef.current;
+      };
       try {
         // ═══ SNAPSHOT COMPLETO vs DELTA ═══
-        // Puxa snapshot COMPLETO do Supabase quando:
-        // 1. Primeira carga (initialSnapshotLoadedRef = false)
-        // 2. Última sync > 2 minutos (dados potencialmente defasados)
-        // 3. Sem revisão registrada (serverRevision = 0)
-        // Isso GARANTE que todos os dispositivos mostrem os mesmos dados.
-        // Snapshot completo só quando realmente necessário. Em uso normal,
-        // trabalha exclusivamente com DELTA (somente o que mudou).
+        // O delta só é seguro sobre uma cópia íntegra do MESMO acesso. Sem isso
+        // (ou uma vez por dia, como conferência) baixa a cópia completa.
+        const attendancesBefore = dbRef.current?.attendances;
         const localReplicaMissing = !dbRef.current?.people?.length;
         const isStale = !initialSnapshotLoadedRef.current
           || !serverRevisionRef.current
-          || localReplicaMissing;
+          || localReplicaMissing
+          || !!fullReasonNow();
 
         if (isStale) {
           // ═══ FULL SNAPSHOT — Supabase é a ÚNICA fonte de verdade ═══
           // Antes de substituir o estado local, garante que todas as
           // pendências da fila sejam enviadas com sucesso. Isso evita
           // perder criações/edições feitas localmente mas não sincronizadas.
-          console.log('[Sync] ⬇ FULL SNAPSHOT: primeira carga ou dados >2min sem sync');
+          console.log('[Sync] ⬇ FULL SNAPSHOT: primeira carga ou motivo:', fullReasonNow());
           
           // Força push de todas as pendências antes do snapshot
-          const pendingQueue = getSyncQueue();
+          const pendingQueue = getSendableQueue();
           if (pendingQueue.length > 0) {
             console.log(`[Sync] 🔄 Enviando ${pendingQueue.length} pendências antes do snapshot...`);
             try {
@@ -1180,39 +1297,13 @@ export default function App() {
             console.warn('[VersionSync] Atualização disponível sem reload automático:', cloudData.appVersion); return;
             return;
           }
-          const nextDb = applyPendingSyncOverlay(cloudPayloadToDatabase(cloudData));
-          const nextRevision = Number(cloudData.server_revision || 0);
-          
-          // PRESERVA dados locais não sincronizados: se o usuário criou
-          // algum registro local que ainda não foi aceito pelo servidor,
-          // mantém-o no estado final para não perder trabalho. Também
-          // preserva exclusões locais pendentes para que o snapshot não
-          // restaure contatos que o usuário acabou de excluir.
-          const currentDb = dbRef.current;
-          if (currentDb) {
-            const serverIds = new Set((nextDb.people || []).map((p: any) => String(p.id)));
-            const pendingDeletes = new Set(
-              getSyncQueue().filter(q => q.type === 'people' && q.operation === 'DELETE').map(q => q.itemId)
-            );
-            const localById = new Map<string, any>();
-            for (const p of (currentDb.people || [])) {
-              const id = String(p.id);
-              // Criações locais pendentes (não existem no servidor)
-              if (!serverIds.has(id) && !p.deleted) localById.set(id, p);
-              // Exclusões locais pendentes (não deixar o snapshot restaurar)
-              if (pendingDeletes.has(id) && p.deleted) localById.set(id, p);
-            }
-            if (localById.size > 0) {
-              console.log(`[Sync] 🛡️ Preservando ${localById.size} registro(s) local(is) pendente(s)`);
-              const merged = (nextDb.people || []).map(p => localById.get(String(p.id)) || p);
-              const mergedIds = new Set(merged.map(p => String(p.id)));
-              for (const [id, p] of localById) {
-                if (!mergedIds.has(id)) merged.push(p);
-              }
-              nextDb.people = merged;
-            }
-          }
-          
+          if (outdated(Number(cloudData.server_revision || 0))) return;
+          // As pendências são reaplicadas por cima; o que não tem operação na
+          // fila é guardado à parte, não misturado aos dados oficiais.
+          const adopted = await adoptFullSnapshot(cloudData, fullReasonNow() || 'primeira-carga');
+          const nextDb = adopted.database;
+          const nextRevision = adopted.revision;
+
           setDb(nextDb);
           dbRef.current = nextDb;
           saveDB(nextDb);
@@ -1238,14 +1329,19 @@ export default function App() {
             console.warn('[VersionSync] Atualização disponível sem reload automático:', delta.appVersion); return;
             return;
           }
+          if (outdated(Number(delta.server_revision || 0))) return;
           let nextDb = dbRef.current;
           let nextRevision = Number(delta.server_revision || serverRevisionRef.current);
+          // Banco com revisão menor que a do aparelho (ex.: restauração de backup).
+          if (nextRevision < revisionAtStart) delta.reset_required = true;
           let shouldPersistDatabase = false;
           if (delta.reset_required) {
             console.log('[Sync] 🔄 RESET REQUIRED: baixando snapshot completo');
             const cloudData = await apiGetData();
-            nextDb = applyPendingSyncOverlay(cloudPayloadToDatabase(cloudData));
-            nextRevision = Number(cloudData.server_revision || 0);
+            if (outdated(Number(cloudData?.server_revision || 0))) return;
+            const adopted = await adoptFullSnapshot(cloudData, 'pedido-do-servidor');
+            nextDb = adopted.database;
+            nextRevision = adopted.revision;
             shouldPersistDatabase = true;
           } else if (nextDb) {
             // Log detalhado das mudanças recebidas
@@ -1270,6 +1366,7 @@ export default function App() {
               shouldPersistDatabase = true;
             }
           }
+          advanceReplicaRevision(nextRevision);
           if (nextDb && shouldPersistDatabase) {
             setDb(nextDb);
             dbRef.current = nextDb;
@@ -1288,6 +1385,7 @@ export default function App() {
           console.log(`[Sync] ⬇ DELTA: rev ${nextRevision} | ${delta.reset_required ? 'RESET' : 'delta'} | ${changedEntities.length > 0 ? changedEntities.join(', ') : 'sem mudanças'}`);
         }
         consecutiveFailuresRef.current = 0;
+        void refreshIndicators(isStale || dbRef.current?.attendances !== attendancesBefore);
       } catch (e) {
         setSyncConnectionError(true);
         console.warn('[Polling] Falha ao buscar dados:', e);
@@ -1822,6 +1920,8 @@ export default function App() {
     const updatedSession = { ...session, department: newDepartment || undefined };
     setSession(updatedSession);
     localStorage.setItem('multiplica_plus_session', JSON.stringify(updatedSession));
+    restoreOfficialIndicators(replicaScopeKey(updatedSession));
+    indicatorsRetryAtRef.current = 0;
 
     // Para perfis restritos, baixa snapshot completo do departamento recém
     // autorizado. Não altera Outbox/ACK/Realtime; apenas muda o contexto da sessão.
@@ -1832,6 +1932,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    storeOfficialIndicators(null);
     void apiLogout();
     setSession(null);
     localStorage.removeItem('multiplica_plus_session');
@@ -1859,6 +1960,20 @@ export default function App() {
     setCurrentView('inicio');
 
     if (!dbRef.current) return;
+
+    const scopeKey = replicaScopeKey(userSession);
+    restoreOfficialIndicators(scopeKey);
+    indicatorsRetryAtRef.current = 0;
+    if (getReplicaMeta() && getReplicaMeta()!.scopeKey !== scopeKey) {
+      // Outra conta usou este aparelho: a fila dela fica guardada, mas os dados
+      // dela não aparecem para quem entrou. A cópia certa vem a seguir.
+      const clean = emptyReplicaFor(dbRef.current, userSession.personId);
+      // Sem identidade até o próximo snapshot: se a conta anterior voltar antes
+      // dele, uma cópia vazia não pode passar por completa.
+      setReplicaMeta(null);
+      dbRef.current = clean;
+      setDb(clean);
+    }
 
     // Registrar log de auditoria para o login
     const logEntry: ActivityLog = {
@@ -2026,7 +2141,7 @@ export default function App() {
       alert("Você está offline. Conecte-se à internet para puxar os dados da nuvem.");
       return;
     }
-    const hadPending = localStorage.getItem('pm_pending_sync') === 'true' || getSyncQueue().length > 0;
+    const hadPending = getSyncQueue().length > 0;
     if (hadPending) {
       alert('Este aparelho possui alteração offline pendente. Sincronize antes de substituir o cache pelo Supabase.');
       return;
@@ -2035,13 +2150,11 @@ export default function App() {
     try {
       const cloudData = await apiGetData();
       if (!cloudData || cloudData.error) throw new Error(cloudData?.error || 'Dados inválidos');
-      const finalDB = cloudPayloadToDatabase(cloudData);
+      const { database: finalDB } = await adoptFullSnapshot(cloudData, 'pedido-do-usuario');
       setDb(finalDB);
       dbRef.current = finalDB;
       saveDB(finalDB);
-      localStorage.removeItem('pm_sync_queue');
-      localStorage.removeItem('pm_pending_sync');
-      setHasPendingSync(false);
+      refreshPendingFlag();
       const confirmedRevision = Number(cloudData.server_revision || 0);
       setServerRevision(confirmedRevision);
       serverRevisionRef.current = confirmedRevision;
@@ -2060,6 +2173,21 @@ export default function App() {
     } finally {
       setIsSyncing(false);
     }
+  };
+
+  /** Conferência segura: não limpa fila nem cache; compara e corrige a cópia. */
+  const verifyWithServer = async () => {
+    if (!navigator.onLine) { alert('Sem conexão. A conferência precisa de internet.'); return; }
+    fullRequestedRef.current = true;
+    await loadFromServerRef.current?.();
+  };
+
+  const settleConflict = (operationId: string, choice: 'local' | 'servidor') => {
+    settleSyncConflict(operationId, choice);
+    // A tela volta ao valor oficial (ou mantém o local pendente) na conferência.
+    fullRequestedRef.current = true;
+    refreshPendingFlag();
+    void loadFromServerRef.current?.();
   };
 
   const forcePushToServer = async () => {
@@ -2434,7 +2562,7 @@ export default function App() {
             <button type="button" onClick={()=>handleNavigate('inicio')}>Início</button>
             <span>›</span>{menuItems.find(item=>item.id===currentPage)?.label}
           </div>}
-          <SyncContext.Provider value={{isOnline,isSyncing,hasPendingSync,lastSyncedAt,serverRevision,status:currentSyncStatus}}>
+          <SyncContext.Provider value={{isOnline,isSyncing,hasPendingSync,lastSyncedAt,serverRevision,status:currentSyncStatus,scopeKey:replicaScopeKey(session),replicaReady:getReplicaMeta()?.scopeKey===replicaScopeKey(session),verifyWithServer,settleConflict}}>
             <div key={[activeSession.code,activeSession.role,activeSession.department,currentPage].join('|')} className="mp95-screen">{renderView()}</div>
           </SyncContext.Provider>
         </Suspense>
@@ -2562,4 +2690,3 @@ export default function App() {
     </div>
   );
 }
-
